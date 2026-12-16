@@ -9,7 +9,7 @@ lib.mkIf (specialArgs.laptop && config.system.autoUpgrade.enable) (
   let
     repo = "/home/${specialArgs.username}/proj/nixos-config";
     home = "/home/${specialArgs.username}";
-    skipMarker = "${home}/.local/state/nixos-auto-upgrade-skipped";
+    skipMarker = "${home}/.local/state/nixos-auto-upgrade/skipped";
     guard = pkgs.writeShellScript "nixos-auto-upgrade-guard" ''
       set -eu
       REPO=${lib.escapeShellArg repo}
@@ -23,19 +23,20 @@ lib.mkIf (specialArgs.laptop && config.system.autoUpgrade.enable) (
       }
 
       write_skip_marker() {
-        ${pkgs.coreutils}/bin/mkdir -p "$(dirname "$MARKER")"
+        ${pkgs.sudo}/bin/sudo -u "$USER" -H \
+          ${pkgs.coreutils}/bin/mkdir -p "$(dirname "$MARKER")"
         {
-          echo "$( ${pkgs.coreutils}/bin/date -Iseconds)"
+          echo "$(${pkgs.coreutils}/bin/date -Iseconds)"
           echo "$1"
-        } > "$MARKER"
-        ${pkgs.coreutils}/bin/chown "$USER:$USER" "$MARKER"
-        ${pkgs.coreutils}/bin/chmod 0644 "$MARKER"
+        } | ${pkgs.sudo}/bin/sudo -u "$USER" -H \
+          ${pkgs.coreutils}/bin/tee "$MARKER" >/dev/null
+        ${pkgs.sudo}/bin/sudo -u "$USER" -H \
+          ${pkgs.coreutils}/bin/chmod 0644 "$MARKER"
       }
 
       clear_skip_marker() {
-        if [ -f "$MARKER" ]; then
+        ${pkgs.sudo}/bin/sudo -u "$USER" -H \
           ${pkgs.coreutils}/bin/rm -f "$MARKER"
-        fi
       }
 
       notify_user() {
@@ -57,13 +58,13 @@ lib.mkIf (specialArgs.laptop && config.system.autoUpgrade.enable) (
             XDG_RUNTIME_DIR="$runtime" \
             DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus" \
             WAYLAND_DISPLAY="$wayland" \
-            ${lib.getExe pkgs.libnotify}/bin/notify-send \
+            ${lib.getExe' pkgs.libnotify "notify-send"} \
             -u critical -t 0 "NixOS auto-upgrade skipped" "$msg" 2>/dev/null || true
         else
           ${pkgs.sudo}/bin/sudo -u "$USER" \
             XDG_RUNTIME_DIR="$runtime" \
             DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus" \
-            ${lib.getExe pkgs.libnotify}/bin/notify-send \
+            ${lib.getExe' pkgs.libnotify "notify-send"} \
             -u critical -t 0 "NixOS auto-upgrade skipped" "$msg" 2>/dev/null || true
         fi
       }
@@ -114,6 +115,12 @@ lib.mkIf (specialArgs.laptop && config.system.autoUpgrade.enable) (
         clear_skip_marker
         log "local nixos-config on origin/main; continuing auto-upgrade"
         exit 0
+      fi
+
+      # Download objects into the remote-tracking ref only. Does not touch
+      # the worktree, index, or current branch. merge-base needs those objects.
+      if ! git_ro fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"; then
+        on_skip "could not compare local checkout to origin/main on GitHub"
       fi
 
       if git_ro merge-base --is-ancestor "$LOCAL_SHA" "$REMOTE_SHA"; then

@@ -2,7 +2,7 @@
 
 The Google Geolocation API key for GeoClue on `sandy` is stored in `secrets/google-geolocation-key.yaml` (encrypted with [sops](https://github.com/getsops/sops) and [age](https://github.com/FiloSottile/age)).
 
-The committed file is encrypted **only** to the CI `age1pq1…` recipient in `.sops.yaml`. `sandy` cannot decrypt it until you add a laptop recipient and rekey. Do not copy the CI private key onto the laptop, and do not commit any `AGE-SECRET-KEY` material.
+The committed file is a **placeholder**, encrypted **only** to the CI `age1pq1…` recipient in `.sops.yaml`. It is not the real Google key. Creating `/persist/sops/age/key.txt` alone does not let `sandy` decrypt it. A `nixos-rebuild switch` on the laptop fails until you add your own age recipient, re-encrypt, and replace `key` with the value from `/persist/googleGeolocationKey`. Do not copy the CI private key onto the laptop, and do not commit any `AGE-SECRET-KEY` material.
 
 ## Laptop setup (Sears)
 

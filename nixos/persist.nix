@@ -101,9 +101,10 @@
           ".local/share/remmina"
           ".local/share/Smart Code ltd/Stremio"
           ".stremio-server"
-        ];
+        ]
 
-      files = lib.optionals specialArgs.laptop [ ".local/state/nixos-auto-upgrade-skipped" ];
+        # Directory, not the marker file: a bind-mounted file cannot be unlinked.
+        ++ lib.optionals specialArgs.laptop [ ".local/state/nixos-auto-upgrade" ];
     };
   };
 }

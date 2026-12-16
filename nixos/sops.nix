@@ -29,8 +29,8 @@ in
 
       templates.google-geoclue-conf = {
         owner = "root";
-        group = "root";
-        mode = "0644";
+        group = "geoclue";
+        mode = "0640";
         reloadUnits = [ "geoclue.service" ];
         content = ''
           [wifi]
