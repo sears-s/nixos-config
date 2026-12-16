@@ -20,6 +20,10 @@
   };
   hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 
+  # Intel UHD Graphics 620 (Kaby Lake R): VA-API via intel-media-driver (iHD)
+  hardware.graphics.extraPackages = with pkgs; [ intel-media-driver ];
+  environment.sessionVariables.LIBVA_DRIVER_NAME = "iHD";
+
   # Tailscale client
   services.tailscale.enable = true;
 }

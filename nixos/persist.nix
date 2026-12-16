@@ -85,6 +85,10 @@
     ]
 
     # Extra GUI application directories
+    ++ lib.optionals (specialArgs.graphical && specialArgs.laptop) [
+      ".config/Grok Bot"
+      ".grok"
+    ]
     ++ lib.optionals (specialArgs.graphical && specialArgs.extra) [
       ".config/BraveSoftware/Brave-Browser"
       ".config/discord"

@@ -1,0 +1,48 @@
+{
+  config,
+  lib,
+  pkgs,
+  specialArgs,
+  ...
+}:
+lib.mkIf specialArgs.laptop (
+  let
+    sopsAgeDir = "${specialArgs.persistDir}/sops/age";
+    googleSecret = "google_geolocation_key";
+  in
+  {
+    imports = [ specialArgs.inputs.sops-nix.nixosModules.sops ];
+
+    sops = {
+      defaultSopsFile = ../secrets/google-geolocation-key.yaml;
+      age = {
+        keyFile = "${sopsAgeDir}/key.txt";
+        generateKey = false;
+        sshKeyPaths = [ ];
+      };
+
+      secrets.${googleSecret} = {
+        key = "key";
+        owner = "root";
+        group = "geoclue";
+        mode = "0440";
+      };
+
+      templates.google-geoclue-conf = {
+        owner = "root";
+        group = "root";
+        mode = "0644";
+        reloadUnits = [ "geoclue.service" ];
+        content = ''
+          [wifi]
+          url=https://www.googleapis.com/geolocation/v1/geolocate?key=${config.sops.placeholder.${googleSecret}}
+        '';
+      };
+    };
+
+    environment.etc."geoclue/conf.d/90-google.conf".source =
+      config.sops.templates.google-geoclue-conf.path;
+
+    environment.persistence."${specialArgs.persistDir}".directories = [ sopsAgeDir ];
+  }
+)

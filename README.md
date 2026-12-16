@@ -52,6 +52,10 @@ Run the installer for the desired configuration:
 1. Enable secure boot in the BIOS
 1. Boot back into NixOS and verify secure boot is enabled with `sudo bootctl status`
 
+## Secrets and Grok apps
+
+See [docs/secrets.md](docs/secrets.md) for sops-nix setup of the Google geolocation key and notes on Grok Build / Grok Bot persistence paths.
+
 ## Pre-Commit Checks
 
 To run the checks without changing any files:

@@ -1,0 +1,53 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "cursor/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nixos:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra-nix-config: |
+            experimental-features = nix-command flakes
+            extra-substituters = https://lanzaboote.cachix.org https://nix-community.cachix.org https://winapps.cachix.org https://cache.numtide.com
+            extra-trusted-public-keys = lanzaboote.cachix.org-1:Nt9//zGmqkg1k5iu+B3bkj3OmHKjSw9pvf3faffLLNk= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+
+      - name: Check flake
+        run: nix flake check --accept-flake-config --no-build
+
+      - name: Build sandy (laptop) system closure
+        run: nix build ".#nixosConfigurations.sandy.config.system.build.toplevel" --accept-flake-config --print-build-logs
+
+      - name: Build test VM and boot check
+        run: ./scripts/ci-vm-boot.sh test
+
+      - name: Garbage-collect Nix store
+        if: always()
+        run: nix store gc --max-freed 2G || true

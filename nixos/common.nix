@@ -108,7 +108,6 @@
       };
       dates = "weekly";
       flake = "github:sears-s/nixos-config";
-      flags = [ "--impure" ];
     };
   };
 

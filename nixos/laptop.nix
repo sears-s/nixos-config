@@ -28,9 +28,8 @@ lib.mkIf specialArgs.laptop {
     # Bluetooth manager
     blueman.enable = config.hardware.bluetooth.enable;
 
-    # Use Google API for geolocation
-    # TODO: builtins.readFile requires --impure
-    geoclue2.geoProviderUrl = "https://www.googleapis.com/geolocation/v1/geolocate?key=${builtins.readFile /persist/googleGeolocationKey}";
+    # Wi-Fi geolocation URL for Google API is provided via sops (nixos/sops.nix).
+    geoclue2.enable = true;
 
     # Thunderbolt daemon
     hardware.bolt.enable = true;
