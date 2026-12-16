@@ -53,6 +53,46 @@
           "d ${specialArgs.persistDir}/sops/age 0700 root root -"
           "z ${specialArgs.persistDir}/sops/age/key.txt 0600 root root -"
         ];
+
+        # A failed decrypt still boots this generation, so the persist key fills the drop-in
+        # After sops-install-secrets as ordering only, not a requirement and not reactivation
+        # geoclue wants this, so a failure here does not stop GeoClue
+        systemd.services.geoclue-google-drop-in = lib.mkIf config.services.geoclue2.enable {
+          description = "Fill the GeoClue Google drop-in from the persist key";
+          after = [ "sops-install-secrets.service" ];
+          before = [ "geoclue.service" ];
+          wantedBy = [ "geoclue.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            User = "root";
+          };
+          script = ''
+            set -euo pipefail
+            rendered=/run/secrets/rendered/90-google.conf
+            keyfile=${lib.escapeShellArg "${specialArgs.persistDir}/googleGeolocationKey"}
+            url=${lib.escapeShellArg config.services.geoclue2.geoProviderUrl}
+
+            # Leave a rendered file in place
+            if [ -f "$rendered" ] && [ -s "$rendered" ]; then
+              exit 0
+            fi
+            if [ ! -r "$keyfile" ]; then
+              printf 'GeoClue Google drop-in is missing and %s is not readable\n' "$keyfile" >&2
+              exit 0
+            fi
+
+            install -d -m 0751 /run/secrets /run/secrets/rendered
+            umask 077
+            tmp=$(mktemp /run/secrets/rendered/.90-google.conf.XXXXXX)
+            trap 'rm -f "$tmp"' EXIT
+            # Trailing newlines are not part of the key
+            key=$(<"$keyfile")
+            printf '[wifi]\nurl=%s%s\n' "$url" "$key" >"$tmp"
+            chown root:geoclue "$tmp"
+            chmod 0440 "$tmp"
+            mv -f "$tmp" "$rendered"
+          '';
+        };
       }
     )
   ];
