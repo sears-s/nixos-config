@@ -179,8 +179,8 @@
               resolution = "1920x1080";
             };
             disk = {
-              # USB-attached SSD (override with a /dev/disk/by-id/usb-* path on install if needed).
-              device = "/dev/sda";
+              # REQUIRED: replace with output of ls -l /dev/disk/by-id/usb-* for the install SSD.
+              device = "/dev/disk/by-id/usb-REPLACE-WITH-YOUR-SSD";
               encrypt = false;
               swapSize = "0";
               tmpfsSize = "0";
@@ -212,9 +212,10 @@
                   useUserPackages = true;
                   backupFileExtension = "bak";
                   users.${specialArgs.username} = {
-                    imports =
-                      lib.filesystem.listFilesRecursive ./home
-                      ++ ifExists ./hosts/${hostName}-home.nix;
+                    imports = [
+                      ./home/common.nix
+                    ]
+                    ++ ifExists ./hosts/${hostName}-home.nix;
                   };
                 };
               }

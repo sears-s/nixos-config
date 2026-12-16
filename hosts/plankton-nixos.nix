@@ -10,10 +10,17 @@ let
   inherit (specialArgs) inputs;
 
   dhcpRanges = [
-    "dhcp-range=set:management,10.69.1.51,10.69.1.250,255.255.255.0,12h"
-    "dhcp-range=set:dmz,10.69.10.51,10.69.10.250,255.255.255.0,12h"
-    "dhcp-range=set:trusted,10.69.20.51,10.69.20.250,255.255.255.0,12h"
-    "dhcp-range=set:untrusted,10.69.30.51,10.69.30.250,255.255.255.0,12h"
+    "management,10.69.1.51,10.69.1.250,255.255.255.0,12h"
+    "dmz,10.69.10.51,10.69.10.250,255.255.255.0,12h"
+    "trusted,10.69.20.51,10.69.20.250,255.255.255.0,12h"
+    "untrusted,10.69.30.51,10.69.30.250,255.255.255.0,12h"
+  ];
+
+  lanIfaces = [
+    "management"
+    "dmz"
+    "trusted"
+    "untrusted"
   ];
 
   staticDhcpHosts = [
@@ -66,6 +73,8 @@ in
 
   networking = {
     hostName = specialArgs.hostName;
+
+    nftables.enable = true;
 
     useNetworkd = true;
     useDHCP = false;
@@ -145,14 +154,16 @@ in
     nat = {
       enable = true;
       externalInterface = "eth0";
+      internalInterfaces = lanIfaces;
     };
 
     firewall = {
       enable = true;
+      filterForward = true;
       checkReversePath = "loose";
       logReversePathDrops = true;
+      # OpenWrt trusted: input ACCEPT; management had ACCEPT too but only SSH listens there — use explicit rules for management.
       trustedInterfaces = [
-        "management"
         "trusted"
       ];
       allowPing = false;
@@ -163,11 +174,14 @@ in
 
       extraInputRules = ''
         meta nfproto ipv4 icmp type echo-request iifname "eth0" counter accept comment "Allow-Ping-wan"
+        meta nfproto ipv4 ip protocol igmp iifname "eth0" counter accept comment "Allow-IGMP-wan"
         meta nfproto ipv4 udp dport 67 iifname { "dmz", "management", "trusted", "untrusted" } counter accept comment "Allow-DHCP-Server"
-        meta nfproto ipv4 tcp udp dport { 53, 5353 } iifname { "dmz", "management", "trusted", "untrusted" } counter accept comment "Allow-DNS"
+        meta nfproto ipv4 meta l4proto { tcp, udp } th dport { 53, 5353 } iifname { "dmz", "management", "trusted", "untrusted" } counter accept comment "Allow-DNS"
+        meta nfproto ipv4 tcp dport 22 iifname "management" counter accept comment "Allow-SSH-management"
       '';
 
       extraForwardRules = ''
+        meta nfproto ipv4 iifname { "untrusted", "dmz" } oifname "eth0" ip daddr 192.168.0.0/16 counter reject comment "Deny-ISP-Zone"
         meta nfproto ipv4 iifname "untrusted" oifname "eth0" counter accept
         meta nfproto ipv4 iifname "trusted" oifname "eth0" counter accept
         meta nfproto ipv4 iifname "dmz" oifname "eth0" counter accept
@@ -177,7 +191,22 @@ in
         meta nfproto ipv4 iifname "dmz" ip saddr 10.69.10.10 ip daddr 10.69.20.10 tcp dport 22 counter accept comment "Allow-pearl-to-karen-ssh"
         meta nfproto ipv4 iifname "dmz" ip saddr 10.69.10.10 ip daddr 10.69.20.10 tcp dport 5900 counter accept comment "Allow-pearl-to-karen-vnc"
         meta nfproto ipv4 iifname "dmz" ip saddr 10.69.10.10 ip daddr 10.69.20.215 tcp dport 4713 counter accept comment "Allow-pearl-to-karen-audio"
-        meta nfproto ipv4 iifname { "untrusted", "dmz" } oifname "eth0" ip daddr 192.168.0.0/16 counter reject comment "Deny-ISP-Zone"
+      '';
+    };
+
+    # OpenWrt https-dns-proxy force_dns (ports 53/853); nftables firewall cannot use extraCommands.
+    nftables.tables."plankton-force-dns" = {
+      family = "ip";
+      content = ''
+        chain prerouting {
+          type nat hook prerouting priority dstnat - 1; policy accept;
+          ${lib.concatMapStrings (
+            iface: ''
+              iifname "${iface}" meta l4proto { udp, tcp } th dport 53 redirect to :53 comment "force_dns-53"
+              iifname "${iface}" meta l4proto tcp th dport 853 redirect to :53 comment "force_dns-853"
+            ''
+          ) lanIfaces}
+        }
       '';
     };
   };
@@ -246,8 +275,10 @@ in
         workstation = false;
       };
       reflector = true;
-      ipv4 = true;
-      ipv6 = false;
+      settings.server = {
+        use-ipv4 = true;
+        use-ipv6 = false;
+      };
     };
 
     openssh = {
@@ -307,7 +338,11 @@ in
 
     sqm-cake-eth0 = {
       description = "CAKE SQM on WAN (eth0), matching OpenWrt piece_of_cake 200/200";
-      after = [ "network.target" ];
+      after = [
+        "network-online.target"
+        "sys-subsystem-net-devices-eth0.device"
+      ];
+      wants = [ "network-online.target" ];
       wantedBy = [ "multi-user.target" ];
       path = with pkgs; [
         iproute2
@@ -319,7 +354,7 @@ in
         ExecStart = pkgs.writeShellScript "sqm-cake-start" ''
           modprobe sch_cake
           modprobe ifb
-          # piece_of_cake on WAN: 200/200 kbit/s, ethernet overhead 44
+          # OpenWrt sqm download/upload 200000 (kbit/s) => tc cake bandwidth 200mbit.
           tc qdisc replace dev eth0 root cake bandwidth 200mbit besteffort overhead 44 mpu 64
           ip link add name ifb-eth0 type ifb 2>/dev/null || true
           ip link set ifb-eth0 up

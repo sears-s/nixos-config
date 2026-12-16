@@ -4,8 +4,29 @@
   specialArgs,
   ...
 }:
+let
+  diskDevice = specialArgs.disk.device;
+in
 {
   imports = [ specialArgs.inputs."disko-plankton".nixosModules.disko ];
+
+  assertions = [
+    {
+      assertion = lib.hasPrefix "/dev/disk/by-id/" diskDevice;
+      message = ''
+        plankton requires disk.device to be a stable USB sysfs path, e.g.
+        /dev/disk/by-id/usb-Samsung_Flash_Drive-0:0. Set it in the plankton host
+        stanza in flake.nix (mkPlanktonHost) before running disko. Do not use /dev/sda.
+      '';
+    }
+    {
+      assertion = !lib.hasInfix "REPLACE" diskDevice;
+      message = ''
+        Replace the plankton disk.device placeholder with your USB SSD by-id path
+        (ls -l /dev/disk/by-id/usb-*).
+      '';
+    }
+  ];
 
   disko.devices = {
     disk.usb = {
