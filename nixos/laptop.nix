@@ -28,9 +28,8 @@ lib.mkIf specialArgs.laptop {
     # Bluetooth manager
     blueman.enable = config.hardware.bluetooth.enable;
 
-    # Use Google API for geolocation
-    # Key is appended from sops at activation; this URL stays in the repo
-    geoclue2.geoProviderUrl = "https://www.googleapis.com/geolocation/v1/geolocate?key=";
+    # Wifi lookup stays the nixpkgs BeaconDB default
+    # The sops drop-in overrides it when the Google key is rendered
 
     # Thunderbolt daemon
     hardware.bolt.enable = true;
