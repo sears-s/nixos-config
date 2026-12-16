@@ -6,9 +6,12 @@
   ...
 }:
 {
-  imports = [ specialArgs.inputs.disko.nixosModules.disko ];
+  # Skip on hosts that set impermanent = false and define their own disk
+  imports = lib.optionals (specialArgs.impermanent or true) [
+    specialArgs.inputs.disko.nixosModules.disko
+  ];
 
-  disko.devices = {
+  disko.devices = lib.mkIf (specialArgs.impermanent or true) {
     disk.main = {
       inherit (specialArgs.disk) device;
       type = "disk";
@@ -105,5 +108,7 @@
   };
 
   # Mount persist subvolume early enough
-  fileSystems."${specialArgs.persistDir}".neededForBoot = true;
+  fileSystems = lib.mkIf (specialArgs.impermanent or true) {
+    "${specialArgs.persistDir}".neededForBoot = true;
+  };
 }
