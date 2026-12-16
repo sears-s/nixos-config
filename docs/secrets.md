@@ -2,6 +2,8 @@
 
 The Google Geolocation API key for GeoClue on `sandy` is stored in `secrets/google-geolocation-key.yaml` (encrypted with [sops](https://github.com/getsops/sops) and [age](https://github.com/FiloSottile/age)).
 
+The committed file is encrypted **only** to the CI `age1pq1…` recipient in `.sops.yaml`. `sandy` cannot decrypt it until you add a laptop recipient and rekey. Do not copy the CI private key onto the laptop, and do not commit any `AGE-SECRET-KEY` material.
+
 ## Laptop setup (Sears)
 
 Run once on `sandy` (as root). Uses post-quantum age (`age-keygen -pq`, ML-KEM-768 + X25519 hybrid).
@@ -48,4 +50,4 @@ Both paths are persisted on `sandy` via impermanence.
 
 ## CI
 
-GitHub Actions uses repository secret `SOPS_AGE_KEY` (post-quantum age identity matching the `age1pq1…` CI recipient in `.sops.yaml`). The encrypted file contains a placeholder value so builds succeed without the real Google secret. Add the secret in GitHub repository settings (see maintainers); CI boot tests use the `test` host only and do not require decrypting this file.
+GitHub Actions secret `SOPS_AGE_KEY` must be the private half of the CI recipient in `.sops.yaml`. That identity stays in GitHub settings only. The encrypted file holds a placeholder so evaluation succeeds; CI boots the `test` host and does not decrypt this secret. After you add the laptop recipient, both keys can decrypt the same file. Until then, a `sandy` activation that installs this secret will fail.

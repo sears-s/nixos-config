@@ -16,8 +16,6 @@ lib.mkIf (specialArgs.laptop && config.system.autoUpgrade.enable) (
       HOME=${lib.escapeShellArg home}
       USER=${lib.escapeShellArg specialArgs.username}
       MARKER=${lib.escapeShellArg skipMarker}
-      SKIP=0
-      REASON=""
 
       log() {
         echo "nixos-auto-upgrade-guard: $*"
@@ -81,19 +79,32 @@ lib.mkIf (specialArgs.laptop && config.system.autoUpgrade.enable) (
         on_skip "missing git checkout at $REPO"
       fi
 
-      cd "$REPO"
+      # Read-only git as the checkout owner. Root hits safe.directory on a
+      # user-owned repo; -c does not write the repo config.
+      git_ro() {
+        ${pkgs.sudo}/bin/sudo -u "$USER" -H \
+          ${pkgs.git}/bin/git -c "safe.directory=$REPO" -C "$REPO" "$@"
+      }
 
-      if [ -n "$(${pkgs.git}/bin/git status --porcelain)" ]; then
+      if ! status_out="$(git_ro status --porcelain)"; then
+        on_skip "could not read git status in $REPO"
+      fi
+      if [ -n "$status_out" ]; then
         on_skip "uncommitted, unstaged, or untracked changes in $REPO"
       fi
 
-      REMOTE_SHA="$(${pkgs.git}/bin/git ls-remote origin refs/heads/main 2>/dev/null | ${pkgs.coreutils}/bin/awk '{print ''$1}' || true)"
+      if ! remote_line="$(git_ro ls-remote origin refs/heads/main)"; then
+        on_skip "could not compare local checkout to origin/main on GitHub"
+      fi
+      REMOTE_SHA="$(printf '%s\n' "$remote_line" | ${pkgs.coreutils}/bin/awk '{print ''$1}' || true)"
       if [ -z "$REMOTE_SHA" ]; then
         on_skip "could not compare local checkout to origin/main on GitHub"
       fi
 
-      LOCAL_SHA="$(${pkgs.git}/bin/git rev-parse HEAD)"
-      LOCAL_BRANCH="$(${pkgs.git}/bin/git symbolic-ref -q --short HEAD 2>/dev/null || true)"
+      if ! LOCAL_SHA="$(git_ro rev-parse HEAD)"; then
+        on_skip "could not read HEAD in $REPO"
+      fi
+      LOCAL_BRANCH="$(git_ro symbolic-ref -q --short HEAD 2>/dev/null || true)"
 
       if [ "$LOCAL_BRANCH" != "main" ]; then
         on_skip "checkout is not on branch main (on: ''${LOCAL_BRANCH:-detached HEAD})"
@@ -105,7 +116,7 @@ lib.mkIf (specialArgs.laptop && config.system.autoUpgrade.enable) (
         exit 0
       fi
 
-      if ${pkgs.git}/bin/git merge-base --is-ancestor "$LOCAL_SHA" "$REMOTE_SHA"; then
+      if git_ro merge-base --is-ancestor "$LOCAL_SHA" "$REMOTE_SHA"; then
         clear_skip_marker
         log "local checkout is behind origin/main; continuing auto-upgrade"
         exit 0

@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - "cursor/**"
   workflow_dispatch:
 
 concurrency:
@@ -51,4 +50,4 @@ jobs:
 
       - name: Garbage-collect Nix store
         if: always()
-        run: nix store gc --max-freed 2G || true
+        run: nix-store --gc --max-freed 2G

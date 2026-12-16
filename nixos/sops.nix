@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   specialArgs,
   ...
 }:
@@ -43,6 +42,8 @@ in
     environment.etc."geoclue/conf.d/90-google.conf".source =
       config.sops.templates.google-geoclue-conf.path;
 
-    environment.persistence."${specialArgs.persistDir}".directories = [ sopsAgeDir ];
+    # The age identity already lives on the persisted /persist volume.
+    # Do not list it under environment.persistence."/persist": that would bind
+    # /persist/persist/sops/age over /persist/sops/age.
   };
 }
