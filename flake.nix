@@ -36,6 +36,10 @@
       url = "github:NixOS/nixos-hardware/master";
       inputs.nixpkgs.follows = "nixpkgs-plankton";
     };
+    disko-plankton = {
+      url = "github:nix-community/disko/latest";
+      inputs.nixpkgs.follows = "nixpkgs-plankton";
+    };
   };
 
   # nix.conf
@@ -175,7 +179,8 @@
               resolution = "1920x1080";
             };
             disk = {
-              device = "/dev/mmcblk0";
+              # USB-attached SSD (override with a /dev/disk/by-id/usb-* path on install if needed).
+              device = "/dev/sda";
               encrypt = false;
               swapSize = "0";
               tmpfsSize = "0";
@@ -197,12 +202,7 @@
           modules =
             planktonNixosModules
             ++ ifExists ./hosts/${hostName}-nixos.nix
-            ++ lib.optionals (settings.sdImage or false) [
-              "${inputs.nixpkgs-plankton}/nixos/modules/installer/sd-card/sd-image-aarch64.nix"
-              {
-                boot.supportedFilesystems.zfs = planktonLib.mkForce false;
-              }
-            ]
+            ++ ifExists ./hosts/${hostName}-disk.nix
             ++ [
               inputs.home-manager-plankton.nixosModules.home-manager
               {
@@ -222,18 +222,6 @@
                 boot.loader.grub.enable = planktonLib.mkForce false;
                 boot.loader.systemd-boot.enable = planktonLib.mkForce false;
                 boot.loader.generic-extlinux-compatible.enable = planktonLib.mkForce true;
-              }
-            ]
-            ++ planktonLib.optionals (!(settings.sdImage or false)) [
-              {
-                fileSystems."/" = {
-                  device = "/dev/mmcblk0p2";
-                  fsType = "ext4";
-                };
-                fileSystems."/boot/firmware" = {
-                  device = "/dev/mmcblk0p1";
-                  fsType = "vfat";
-                };
               }
             ];
         };
@@ -364,10 +352,6 @@
         };
         plankton = mkPlanktonHost {
           hostName = "plankton";
-        };
-        plankton-sd-image = mkPlanktonHost {
-          hostName = "plankton";
-          sdImage = true;
         };
       };
     };

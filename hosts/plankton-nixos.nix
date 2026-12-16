@@ -16,16 +16,16 @@ let
     "dhcp-range=set:untrusted,10.69.30.51,10.69.30.250,255.255.255.0,12h"
   ];
 
-  staticDhcpHosts = ''
-    dhcp-host=88:88:88:88:87:88,10.69.1.50,krabs
-    dhcp-host=00:8A:76:E9:15:FD,10.69.10.20,squid
-    dhcp-host=C0:74:AD:C9:5A:38,10.69.1.20,potty
-    dhcp-host=34:98:B5:A4:06:1D,10.69.1.10,puff
-    dhcp-host=BC:24:11:2F:E5:FB,10.69.10.50,nfs
-    dhcp-host=BC:24:11:2D:75:58,10.69.10.10,pearl
-    dhcp-host=BC:24:11:38:94:CA,10.69.20.10,karen
-    dhcp-host=80:A5:89:C5:13:1A,10.69.30.180,printer
-  '';
+  staticDhcpHosts = [
+    "88:88:88:88:87:88,10.69.1.50,krabs"
+    "00:8A:76:E9:15:FD,10.69.10.20,squid"
+    "C0:74:AD:C9:5A:38,10.69.1.20,potty"
+    "34:98:B5:A4:06:1D,10.69.1.10,puff"
+    "BC:24:11:2F:E5:FB,10.69.10.50,nfs"
+    "BC:24:11:2D:75:58,10.69.10.10,pearl"
+    "BC:24:11:38:94:CA,10.69.20.10,karen"
+    "80:A5:89:C5:13:1A,10.69.30.180,printer"
+  ];
 
 in
 {
@@ -43,6 +43,15 @@ in
   boot.loader.generic-extlinux-compatible.enable = lib.mkForce true;
 
   boot = {
+    initrd.availableKernelModules = lib.mkAfter [
+      "xhci_hcd"
+      "xhci_pci"
+      "usb_storage"
+      "uas"
+      "usbhid"
+      "sd_mod"
+      "ext4"
+    ];
     kernel.sysctl = {
       "net.ipv4.ip_forward" = 1;
       "net.ipv6.conf.all.forwarding" = 1;
@@ -53,7 +62,7 @@ in
     ];
   };
 
-  time.timeZone = "America/Chicago";
+  time.timeZone = "America/Los_Angeles";
 
   networking = {
     hostName = specialArgs.hostName;
@@ -133,11 +142,6 @@ in
       };
     };
 
-    local.ipv6 = {
-      enable = true;
-      ulaPrefix = "fd78:f08f:ec0a::/48";
-    };
-
     nat = {
       enable = true;
       externalInterface = "eth0";
@@ -153,14 +157,12 @@ in
       ];
       allowPing = false;
 
-      interfaces.eth0 = {
-        allowedUDPPorts = [
-          68
-        ];
-        allowPing = true;
-      };
+      interfaces.eth0.allowedUDPPorts = [
+        68
+      ];
 
       extraInputRules = ''
+        meta nfproto ipv4 icmp type echo-request iifname "eth0" counter accept comment "Allow-Ping-wan"
         meta nfproto ipv4 udp dport 67 iifname { "dmz", "management", "trusted", "untrusted" } counter accept comment "Allow-DHCP-Server"
         meta nfproto ipv4 tcp udp dport { 53, 5353 } iifname { "dmz", "management", "trusted", "untrusted" } counter accept comment "Allow-DNS"
       '';
@@ -200,8 +202,6 @@ in
     dnsmasq = {
       enable = true;
       resolveLocalQueries = true;
-      enableIPv6 = false;
-      domains = [ "lan" ];
       settings = {
         domain-needed = true;
         localise-queries = true;
@@ -214,6 +214,15 @@ in
         read-ethers = true;
         edns-packet-max = 1232;
         no-resolv = true;
+        bind-interfaces = true;
+        interface = [
+          "management"
+          "dmz"
+          "trusted"
+          "untrusted"
+        ];
+        dhcp-range = dhcpRanges;
+        dhcp-host = staticDhcpHosts;
         server = [
           "/mask.icloud.com/"
           "/mask-h2.icloud.com/"
@@ -222,17 +231,6 @@ in
           "127.0.0.1#5054"
         ];
       };
-      extraConfig =
-        ''
-          bind-interfaces
-          interface=management
-          interface=dmz
-          interface=trusted
-          interface=untrusted
-        ''
-        + (lib.concatStringsSep "\n" dhcpRanges)
-        + "\n"
-        + staticDhcpHosts;
     };
 
     avahi = {
