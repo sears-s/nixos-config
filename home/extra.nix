@@ -25,6 +25,9 @@ lib.mkIf specialArgs.extra {
     usql # universal SQL client
     up # pipe previewer
     wireguard-tools # includes wg-quick
+  ]
+  ++ [
+    specialArgs.inputs.llm-agents.packages.${specialArgs.system}.grok
   ];
 
   programs = {

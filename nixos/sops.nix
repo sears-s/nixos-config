@@ -32,10 +32,6 @@ in
         group = "geoclue";
         mode = "0640";
         reloadUnits = [ "geoclue.service" ];
-        content = ''
-          [wifi]
-          url=https://www.googleapis.com/geolocation/v1/geolocate?key=${config.sops.placeholder.${googleSecret}}
-        '';
       };
     };
 

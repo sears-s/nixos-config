@@ -2,52 +2,20 @@
 
 The Google Geolocation API key for GeoClue on `sandy` is stored in `secrets/google-geolocation-key.yaml` (encrypted with [sops](https://github.com/getsops/sops) and [age](https://github.com/FiloSottile/age)).
 
-The committed file is a **placeholder**, encrypted **only** to the CI `age1pq1…` recipient in `.sops.yaml`. It is not the real Google key. Creating `/persist/sops/age/key.txt` alone does not let `sandy` decrypt it. A `nixos-rebuild switch` on the laptop fails until you add your own age recipient, re-encrypt, and replace `key` with the value from `/persist/googleGeolocationKey`. Do not copy the CI private key onto the laptop, and do not commit any `AGE-SECRET-KEY` material.
+The committed file is a **placeholder**, encrypted **only** to the CI `age1pq1…` recipient in `.sops.yaml`. It is not the real Google key. Creating the laptop age identity does not let `sandy` decrypt that file. A switch fails until the laptop recipient is added and `key` is replaced with the value from `/persist/googleGeolocationKey`. Do not copy the CI private key onto the laptop, and do not commit any `AGE-SECRET-KEY` material.
 
-## Laptop setup (Sears)
+## Laptop setup
 
-Run once on `sandy` (as root). Uses post-quantum age (`age-keygen -pq`, ML-KEM-768 + X25519 hybrid).
-
-```bash
-sudo mkdir -p /persist/sops/age
-sudo chmod 700 /persist/sops/age
-
-# Generate identity on persistent storage (do not commit)
-sudo age-keygen -pq -o /persist/sops/age/key.txt
-sudo chmod 600 /persist/sops/age/key.txt
-sudo age-keygen -y /persist/sops/age/key.txt | sudo tee /persist/sops/age/key.pub
-```
-
-Add the printed `age1pq1…` recipient to `.sops.yaml` under `creation_rules`, then from your `nixos-config` clone:
+On `sandy`, from a checkout of this repo:
 
 ```bash
-cd ~/proj/nixos-config
-export SOPS_AGE_KEY_FILE=/persist/sops/age/key.txt
-sops updatekeys -y secrets/google-geolocation-key.yaml
-sops secrets/google-geolocation-key.yaml   # set `key` to your real Google API key, save
-git add .sops.yaml secrets/google-geolocation-key.yaml
-git commit -m "Rekey Google geolocation secret for sandy"
+sudo ./scripts/sops-secret.sh google-geolocation-key
 ```
 
-Rebuild and reboot (or restart `geoclue.service`) so the Wi-Fi URL drop-in is installed.
+`scripts/sops-secret.sh` is the same flow for later secrets. It creates `/persist/sops/age/key.txt` with `age-keygen -pq` when that file is missing, adds the public recipient to `.sops.yaml`, then creates or opens `secrets/<name>.yaml`. Type the secret in the sops editor. For the Google key, set `key` from `/persist/googleGeolocationKey`. Review the diff and commit it yourself. Do not commit the private key.
 
-## Post-merge checklist (sandy)
-
-Merging this PR does **not** by itself enable Google geolocation on the laptop until you complete:
-
-- [ ] PQ age identity at `/persist/sops/age/key.txt`
-- [ ] Laptop `age1pq1…` recipient added to `.sops.yaml` and `sops updatekeys`
-- [ ] Real Google API key written into `secrets/google-geolocation-key.yaml`
-- [ ] `nixos-rebuild switch` on `sandy` and `systemctl restart geoclue.service`
-- [ ] GitHub repo secret `SOPS_AGE_KEY` set (CI only; optional for local builds)
-
-## Grok apps (not sops)
-
-- **Grok Bot** (desktop): `~/.config/Grok Bot`
-- **Grok Build** (CLI `grok` / `agent`): `~/.grok` (`$GROK_HOME`, includes `auth.json` and `config.toml`)
-
-Both paths are persisted on `sandy` via impermanence.
+After that commit is deployed, rebuild and restart `geoclue.service`.
 
 ## CI
 
-GitHub Actions secret `SOPS_AGE_KEY` must be the private half of the CI recipient in `.sops.yaml`. That identity stays in GitHub settings only. The encrypted file holds a placeholder so evaluation succeeds; CI boots the `test` host and does not decrypt this secret. After you add the laptop recipient, both keys can decrypt the same file. Until then, a `sandy` activation that installs this secret will fail.
+GitHub Actions secret `SOPS_AGE_KEY` is the private half of the CI recipient in `.sops.yaml`. It stays in GitHub settings only. CI does not decrypt this secret. Until the laptop recipient is on the file, a `sandy` activation that installs it will fail.

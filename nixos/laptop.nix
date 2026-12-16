@@ -28,7 +28,7 @@ lib.mkIf specialArgs.laptop {
     # Bluetooth manager
     blueman.enable = config.hardware.bluetooth.enable;
 
-    # Wi-Fi geolocation URL for Google API is provided via sops (nixos/sops.nix).
+    # Google Wi-Fi geolocation. The URL stays in this file. sops substitutes only the key.
     geoclue2.enable = true;
 
     # Thunderbolt daemon
@@ -50,6 +50,12 @@ lib.mkIf specialArgs.laptop {
     # Automatically mount removable media to /run/media
     udisks2.enable = true;
   };
+
+  # Drop-in overrides the BeaconDB default. Only the key is a sops placeholder.
+  sops.templates.google-geoclue-conf.content = ''
+    [wifi]
+    url=https://www.googleapis.com/geolocation/v1/geolocate?key=${config.sops.placeholder.google_geolocation_key}
+  '';
 
   # Disable reboots after automatic updates
   system.autoUpgrade.allowReboot = lib.mkForce false;

@@ -53,19 +53,26 @@
   outputs =
     { self, ... }@inputs:
     let
+      # Saving this if custom lib needed
+      # lib = nixpkgs.lib.extend (final: prev: { custom = import ./lib.nix prev; });
       inherit (inputs.nixpkgs) lib;
 
+      # Function to run on all systems
       forAllSystems = lib.genAttrs [
         "x86_64-linux"
         "aarch64-linux"
       ];
 
+      # Function to make a host for nixosConfigurations
       mkHost =
         { hostName, ... }@settings:
         let
+          # Recursively merge default settings with host-specific settings (take precedence)
           specialArgs = lib.recursiveUpdate {
+            # Include hostname and inputs
             inherit hostName inputs;
 
+            # Set root device based on disk encryption and NVME has different naming
             disk.rootDevice =
               if settings.disk.encrypt then
                 "/dev/mapper/luks"
@@ -74,6 +81,7 @@
               else
                 "${settings.disk.device}3";
 
+            # Default settings
             disk = {
               device = "/dev/vda";
               encrypt = false;
@@ -103,69 +111,96 @@
           } settings;
         in
         lib.nixosSystem {
+          # Include specialArgs and system
           inherit specialArgs;
           inherit (specialArgs) system;
 
+          # Import the NixOS modules
           modules =
             let
               ifExists = path: lib.optional (builtins.pathExists path) path;
             in
             lib.filesystem.listFilesRecursive ./nixos
             ++ ifExists ./hosts/${hostName}-nixos.nix
-            ++ [
-              inputs.home-manager.nixosModules.home-manager
-              {
-                home-manager = {
-                  extraSpecialArgs = specialArgs;
-                  useGlobalPkgs = true;
-                  useUserPackages = true;
-                  users.${specialArgs.username} = {
-                    imports = lib.filesystem.listFilesRecursive ./home ++ ifExists ./hosts/${hostName}-home.nix;
+            ++
+
+              # Import the Home Manager modules
+              [
+                inputs.home-manager.nixosModules.home-manager
+                {
+                  home-manager = {
+                    extraSpecialArgs = specialArgs;
+                    useGlobalPkgs = true;
+                    useUserPackages = true;
+                    users.${specialArgs.username} = {
+                      imports = lib.filesystem.listFilesRecursive ./home ++ ifExists ./hosts/${hostName}-home.nix;
+                    };
                   };
-                };
-              }
-            ];
+                }
+              ];
         };
     in
     {
+      # Pre-commit hooks
       checks = forAllSystems (system: {
         pre-commit-check = inputs.git-hooks.lib.${system}.run {
           src = ./.;
           hooks = {
+            # Check for secrets
             detect-private-keys.enable = true;
             ripsecrets.enable = true;
             trufflehog.enable = true;
+
+            # Misc
             check-added-large-files.enable = true;
             check-case-conflicts.enable = true;
             check-executables-have-shebangs.enable = true;
             check-shebang-scripts-are-executable.enable = true;
             mixed-line-endings.enable = true;
             trim-trailing-whitespace.enable = true;
+
+            # Format and lint Nix files
             nixfmt.enable = true;
             statix.enable = true;
+
+            # Scan Nix files for dead code
             deadnix = {
               enable = true;
+              # Allow the same variables at top of each file
               settings.noLambdaPatternNames = true;
             };
+
+            # Format Markdown and YAML files
             prettier = {
               enable = true;
               excludes = [ "flake.lock" ];
             };
+
+            # Lint Markdown files
             markdownlint.enable = true;
+
+            # Lint YAML files
             check-yaml.enable = true;
             yamllint = {
               enable = true;
               settings.configData = "{extends: relaxed}";
             };
+
+            # Format and lint shell scripts
             shfmt = {
               enable = true;
+              # Spaces instead of tabs
               args = [
                 "-i"
                 "2"
               ];
             };
             shellcheck.enable = true;
+
+            # Lint GitHub actions
             actionlint.enable = true;
+
+            # Check for typos
             typos = {
               enable = true;
               settings.ignored-words = [ "noice" ];
@@ -174,6 +209,7 @@
         };
       });
 
+      # devShell to run pre-commit checks
       devShells = forAllSystems (system: {
         default = inputs.nixpkgs.legacyPackages.${system}.mkShell {
           inherit (self.checks.${system}.pre-commit-check) shellHook;
@@ -181,6 +217,7 @@
         };
       });
 
+      # Create the NixOS hosts
       nixosConfigurations = {
         karen = mkHost {
           hostName = "karen";

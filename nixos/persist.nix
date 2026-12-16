@@ -51,60 +51,57 @@
       (key.path + ".pub")
     ]) config.services.openssh.hostKeys;
 
-    users.${specialArgs.username} = {
-      directories =
-        [
-          ".cache"
-          ".local/share/systemd/timers"
-          {
-            directory = ".ssh";
-            mode = "0700";
-          }
-          "notes"
-          "perm"
-          "proj"
-          "tmp"
-        ]
+    users.${specialArgs.username}.directories = [
+      ".cache"
+      ".local/share/systemd/timers"
+      {
+        directory = ".ssh";
+        mode = "0700";
+      }
+      "notes"
+      "perm"
+      "proj"
+      "tmp"
+    ]
 
-        # Fish command history - error if file used
-        ++ lib.optional config.programs.fish.enable ".local/share/fish"
+    # Fish command history - error if file used
+    ++ lib.optional config.programs.fish.enable ".local/share/fish"
 
-        # Podman directory
-        ++ lib.optional config.virtualisation.containers.enable ".local/share/containers"
+    # Podman directory
+    ++ lib.optional config.virtualisation.containers.enable ".local/share/containers"
 
-        # OpenBubbles directory
-        ++ lib.optional config.services.flatpak.enable ".var/app/app.openbubbles.OpenBubbles"
+    # OpenBubbles directory
+    ++ lib.optional config.services.flatpak.enable ".var/app/app.openbubbles.OpenBubbles"
 
-        # Winapps directory
-        ++ lib.optional (specialArgs.graphical && specialArgs.hypervisor) ".local/share/winapps"
+    # Winapps directory
+    ++ lib.optional (specialArgs.graphical && specialArgs.hypervisor) ".local/share/winapps"
 
-        # GUI application directories
-        ++ lib.optionals specialArgs.graphical [
-          ".mozilla/firefox"
-          ".local/share/applications"
-          ".local/share/keyrings"
-          ".local/state/wireplumber"
-        ]
+    # GUI application directories
+    ++ lib.optionals specialArgs.graphical [
+      ".mozilla/firefox"
+      ".local/share/applications"
+      ".local/share/keyrings"
+      ".local/state/wireplumber"
+    ]
 
-        # Extra GUI application directories
-        ++ lib.optionals (specialArgs.graphical && specialArgs.laptop) [
-          ".config/Grok Bot"
-          ".grok"
-        ]
-        ++ lib.optionals (specialArgs.graphical && specialArgs.extra) [
-          ".config/BraveSoftware/Brave-Browser"
-          ".config/discord"
-          ".config/obsidian"
-          ".config/remmina"
-          ".config/spotify"
-          ".local/share/app.bluebubbles.BlueBubbles"
-          ".local/share/remmina"
-          ".local/share/Smart Code ltd/Stremio"
-          ".stremio-server"
-        ]
+    # Extra GUI application directories
+    ++ lib.optionals (specialArgs.graphical && specialArgs.extra) [
+      ".config/BraveSoftware/Brave-Browser"
+      ".config/discord"
+      ".config/Grok Bot"
+      ".config/obsidian"
+      ".config/remmina"
+      ".config/spotify"
+      ".local/share/app.bluebubbles.BlueBubbles"
+      ".local/share/remmina"
+      ".local/share/Smart Code ltd/Stremio"
+      ".stremio-server"
+    ]
 
-        # Directory, not the marker file: a bind-mounted file cannot be unlinked.
-        ++ lib.optionals specialArgs.laptop [ ".local/state/nixos-auto-upgrade" ];
-    };
+    # Grok Build ($GROK_HOME)
+    ++ lib.optionals specialArgs.extra [ ".grok" ]
+
+    # Auto-upgrade skip notes live in this directory so the marker file is not a bind mount
+    ++ lib.optionals specialArgs.laptop [ ".local/state/nixos-auto-upgrade" ];
   };
 }

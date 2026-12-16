@@ -19,6 +19,9 @@ lib.mkIf (specialArgs.graphical && specialArgs.extra) {
     # stremio # media streaming client
     vlc # video player
     zoom-us # official Zoom client
+  ]
+  ++ [
+    specialArgs.inputs.llm-agents.packages.${specialArgs.system}.grok-bot
   ];
 
   programs = {
