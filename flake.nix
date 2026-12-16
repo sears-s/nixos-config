@@ -1,7 +1,6 @@
 {
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     disko = {
       url = "github:nix-community/disko/latest";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -11,20 +10,26 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     impermanence.url = "github:nix-community/impermanence";
-    nixvim.url = "github:nix-community/nixvim/nixos-26.05";
+    nixvim.url = "github:nix-community/nixvim";
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     lanzaboote = {
-      url = "github:nix-community/lanzaboote/v1.0.0";
+      url = "github:nix-community/lanzaboote/v1.2.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     winapps = {
       url = "github:winapps-org/winapps";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # Own nixpkgs pin so the numtide cache still hits
+    llm-agents.url = "github:numtide/llm-agents.nix";
   };
 
   # nix.conf
@@ -34,11 +39,13 @@
       "https://lanzaboote.cachix.org"
       "https://nix-community.cachix.org"
       "https://winapps.cachix.org"
+      "https://cache.numtide.com"
     ];
     extra-trusted-public-keys = [
       "lanzaboote.cachix.org-1:Nt9//zGmqkg1k5iu+B3bkj3OmHKjSw9pvf3faffLLNk="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       "winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g="
+      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
     ];
   };
 
@@ -102,7 +109,7 @@
             username = "sears";
           } settings;
         in
-        lib.nixosSystem {
+        inputs.nixpkgs.lib.nixosSystem {
           # Include specialArgs and system
           inherit specialArgs;
           inherit (specialArgs) system;
@@ -165,7 +172,11 @@
             # Format Markdown and YAML files
             prettier = {
               enable = true;
-              excludes = [ "flake.lock" ];
+              # sops MAC breaks if prettier reflows the encrypted file
+              excludes = [
+                "flake.lock"
+                "secrets/.*"
+              ];
             };
 
             # Lint Markdown files
@@ -175,7 +186,11 @@
             check-yaml.enable = true;
             yamllint = {
               enable = true;
-              settings.configData = "{extends: relaxed}";
+              settings.configData = ''
+                extends: relaxed
+                ignore: |
+                  secrets/
+              '';
             };
 
             # Format and lint shell scripts
@@ -196,6 +211,11 @@
             typos = {
               enable = true;
               settings.ignored-words = [ "noice" ];
+              # Age recipients and ciphertext are not prose
+              settings.exclude = [
+                ".sops.yaml"
+                "secrets/*"
+              ];
             };
           };
         };
@@ -255,6 +275,20 @@
             clientIp = "192.168.122.1";
             resolution = "1920x1080";
           };
+        };
+        # Headless VM of test for CI. nixpkgs already exposes system.build.vm;
+        # this only turns off the display so serial logs are on stdio.
+        # The installed test host is unchanged.
+        test-vm = self.nixosConfigurations.test.extendModules {
+          modules = [
+            {
+              virtualisation.vmVariant.virtualisation = {
+                graphics = false;
+                memorySize = 2048;
+                diskSize = 4096;
+              };
+            }
+          ];
         };
       };
     };

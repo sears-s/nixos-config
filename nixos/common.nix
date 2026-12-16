@@ -108,9 +108,73 @@
       };
       dates = "weekly";
       flake = "github:sears-s/nixos-config";
-      flags = [ "--impure" ];
     };
   };
+
+  # Skip when ~/proj/nixos-config is dirty or has commits that are not on origin/main
+  # Exit 1 skips the unit and does not mark it failed
+  systemd.services.nixos-upgrade.serviceConfig.ExecCondition =
+    let
+      user = specialArgs.username;
+      repo = "/home/${user}/proj/nixos-config";
+      git = lib.getExe pkgs.git;
+      runuser = lib.getExe' pkgs.util-linux "runuser";
+      notifySend = lib.getExe' pkgs.libnotify "notify-send";
+    in
+    pkgs.writeShellScript "nixos-auto-upgrade-guard" ''
+      set -euo pipefail
+      user=${lib.escapeShellArg user}
+      repo=${lib.escapeShellArg repo}
+      marker=/run/nixos-auto-upgrade-skipped
+
+      git_ro() {
+        ${runuser} -u "$user" -- ${git} -c "safe.directory=$repo" -C "$repo" "$@"
+      }
+
+      notify() {
+        uid=$(id -u "$user")
+        runtime="/run/user/''${uid}"
+        if [ -S "''${runtime}/bus" ]; then
+          ${runuser} -u "$user" -- env \
+            XDG_RUNTIME_DIR="$runtime" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=''${runtime}/bus" \
+            WAYLAND_DISPLAY="wayland-1" \
+            ${notifySend} "NixOS auto-upgrade skipped" "$1" || true
+        fi
+      }
+
+      on_skip() {
+        printf '%s\n' "$1" >"$marker" || true
+        printf 'nixos-auto-upgrade skipped: %s\n' "$1"
+        notify "$1"
+        exit 1
+      }
+
+      # /run is not an impermanence bind mount, so rm works on the next run
+      rm -f "$marker"
+
+      if [ ! -e "$repo/.git" ]; then
+        exit 0
+      fi
+
+      dirty=$(git_ro status --porcelain) || on_skip "could not read git status"
+      if [ -n "$dirty" ]; then
+        on_skip "uncommitted changes"
+      fi
+
+      # Download objects so merge-base can see origin/main; not a shallow fetch
+      git_ro fetch --no-tags origin 'refs/heads/main:refs/remotes/origin/main' || on_skip "could not fetch origin/main"
+
+      local_sha=$(git_ro rev-parse HEAD)
+      remote_sha=$(git_ro rev-parse refs/remotes/origin/main)
+      if [ "$local_sha" = "$remote_sha" ]; then
+        exit 0
+      fi
+      if git_ro merge-base --is-ancestor "$local_sha" "$remote_sha"; then
+        exit 0
+      fi
+      on_skip "unpushed commits"
+    '';
 
   # Set the timezone
   # Conflicts with auto timezone
