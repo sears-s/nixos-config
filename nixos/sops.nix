@@ -12,7 +12,7 @@
     (
       { config, ... }:
       {
-        # PQ identity is created by scripts/sops-google-geolocation.sh
+        # PQ identity is created by scripts/sops-secret.sh
         # generateKey would write an X25519 key instead
         sops = {
           age = {

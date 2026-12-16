@@ -203,11 +203,7 @@
             };
 
             # Lint Markdown files
-            # MD013 is off because AGENTS.md on main is already past 80 columns
-            markdownlint = {
-              enable = true;
-              settings.configuration.MD013 = false;
-            };
+            markdownlint.enable = true;
 
             # Lint YAML files
             check-yaml.enable = true;
