@@ -5,14 +5,14 @@
   specialArgs,
   ...
 }:
-lib.mkIf specialArgs.laptop (
-  let
-    sopsAgeDir = "${specialArgs.persistDir}/sops/age";
-    googleSecret = "google_geolocation_key";
-  in
-  {
-    imports = [ specialArgs.inputs.sops-nix.nixosModules.sops ];
+let
+  sopsAgeDir = "${specialArgs.persistDir}/sops/age";
+  googleSecret = "google_geolocation_key";
+in
+{
+  imports = [ specialArgs.inputs.sops-nix.nixosModules.sops ];
 
+  config = lib.mkIf specialArgs.laptop {
     sops = {
       defaultSopsFile = ../secrets/google-geolocation-key.yaml;
       age = {
@@ -44,5 +44,5 @@ lib.mkIf specialArgs.laptop (
       config.sops.templates.google-geoclue-conf.path;
 
     environment.persistence."${specialArgs.persistDir}".directories = [ sopsAgeDir ];
-  }
-)
+  };
+}

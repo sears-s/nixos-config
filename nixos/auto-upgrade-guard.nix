@@ -44,13 +44,13 @@ lib.mkIf (specialArgs.laptop && config.system.autoUpgrade.enable) (
 
       if [ "$SKIP" = 0 ]; then
         cd "$REPO"
-        REMOTE_SHA="$(${pkgs.git}/bin/git ls-remote origin refs/heads/main 2>/dev/null | ${pkgs.coreutils}/bin/awk '{print $1}' || true)"
+        REMOTE_SHA="$(${pkgs.git}/bin/git ls-remote origin refs/heads/main 2>/dev/null | ${pkgs.coreutils}/bin/awk '{print ''$1}' || true)"
         if [ -z "$REMOTE_SHA" ]; then
           skip "could not compare local checkout to origin/main on GitHub"
         else
           LOCAL_SHA="$(${pkgs.git}/bin/git rev-parse HEAD)"
           if [ "$LOCAL_SHA" != "$REMOTE_SHA" ]; then
-            AHEAD="$(${pkgs.git}/bin/git rev-list --count "${REMOTE_SHA}..${LOCAL_SHA}" 2>/dev/null || echo "1")"
+            AHEAD="$(${pkgs.git}/bin/git rev-list --count "''${REMOTE_SHA}..''${LOCAL_SHA}" 2>/dev/null || echo "1")"
             if [ "$AHEAD" != "0" ]; then
               skip "local commits not on origin/main in $REPO"
             fi
