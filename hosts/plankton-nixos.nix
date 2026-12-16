@@ -180,8 +180,11 @@ in
         meta nfproto ipv4 tcp dport 22 iifname "management" counter accept comment "Allow-SSH-management"
       '';
 
-      extraForwardRules = ''
+      # mkBefore (priority 500) so these run ahead of nat-nftables' default-order
+      # "from internal interfaces" accept (priority 1000). First match wins.
+      extraForwardRules = lib.mkBefore ''
         meta nfproto ipv4 iifname { "untrusted", "dmz" } oifname "eth0" ip daddr 192.168.0.0/16 counter reject comment "Deny-ISP-Zone"
+        meta nfproto ipv4 iifname { "management", "dmz", "trusted", "untrusted" } oifname "eth0" meta l4proto { tcp, udp } th dport 853 counter reject comment "force_dns-853"
         meta nfproto ipv4 iifname "untrusted" oifname "eth0" counter accept
         meta nfproto ipv4 iifname "trusted" oifname "eth0" counter accept
         meta nfproto ipv4 iifname "dmz" oifname "eth0" counter accept
@@ -194,7 +197,8 @@ in
       '';
     };
 
-    # OpenWrt https-dns-proxy force_dns (ports 53/853); nftables firewall cannot use extraCommands.
+    # OpenWrt force_dns: dnsmasq listens on 53, so redirect client dport 53 to :53.
+    # Port 853 is not listening; reject tcp/udp 853 in extraForwardRules (mkBefore).
     nftables.tables."plankton-force-dns" = {
       family = "ip";
       content = ''
@@ -203,7 +207,6 @@ in
           ${lib.concatMapStrings (
             iface: ''
               iifname "${iface}" meta l4proto { udp, tcp } th dport 53 redirect to :53 comment "force_dns-53"
-              iifname "${iface}" meta l4proto tcp th dport 853 redirect to :53 comment "force_dns-853"
             ''
           ) lanIfaces}
         }
@@ -243,7 +246,9 @@ in
         read-ethers = true;
         edns-packet-max = 1232;
         no-resolv = true;
-        bind-interfaces = true;
+        # bind-interfaces exits if a named VLAN is missing. bind-dynamic waits for it.
+        # Do not set both; dnsmasq refuses the combination.
+        bind-dynamic = true;
         interface = [
           "management"
           "dmz"
@@ -393,4 +398,9 @@ in
   programs.fish.enable = true;
 
   documentation.nixos.enable = false;
+
+  systemd.services.dnsmasq = {
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+  };
 }
