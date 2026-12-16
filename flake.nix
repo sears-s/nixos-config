@@ -18,13 +18,30 @@
     nixvim.url = "github:nix-community/nixvim/nixos-26.05";
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     lanzaboote = {
-      url = "github:nix-community/lanzaboote/v1.0.0";
-      inputs.nixpkgs.follows = "nixpkgs";
+      # v1.0.0 sets boot.bootspec.enable, which nixos-unstable rejects
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
     winapps = {
       url = "github:winapps-org/winapps";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Sandy only; stable hosts keep the release-26.05 home-manager and nixvim
+    home-manager-unstable = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+    # Nixvim's own nixpkgs rev. Floating nixos-unstable makes it warn and rebuild plugins.
+    nixvim-unstable = {
+      url = "github:nix-community/nixvim";
+      inputs.nixpkgs.url = "github:NixOS/nixpkgs/7687e73ff4391c39d61e37f5628756e47bfb0cdf";
+    };
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+    # Own nixpkgs pin so nixos-26.05 is not followed and the numtide cache still hits
+    llm-agents.url = "github:numtide/llm-agents.nix";
   };
 
   # nix.conf
@@ -34,11 +51,13 @@
       "https://lanzaboote.cachix.org"
       "https://nix-community.cachix.org"
       "https://winapps.cachix.org"
+      "https://cache.numtide.com"
     ];
     extra-trusted-public-keys = [
       "lanzaboote.cachix.org-1:Nt9//zGmqkg1k5iu+B3bkj3OmHKjSw9pvf3faffLLNk="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       "winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g="
+      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
     ];
   };
 
@@ -59,10 +78,19 @@
       mkHost =
         { hostName, ... }@settings:
         let
+          # Sandy uses nixos-unstable; other hosts stay on inputs.nixpkgs
+          unstable = settings.unstable or false;
+          nixpkgs = if unstable then inputs.nixpkgs-unstable else inputs.nixpkgs;
+          home-manager = if unstable then inputs.home-manager-unstable else inputs.home-manager;
+          nixvim = if unstable then inputs.nixvim-unstable else inputs.nixvim;
+
           # Recursively merge default settings with host-specific settings (take precedence)
           specialArgs = lib.recursiveUpdate {
             # Include hostname and inputs
-            inherit hostName inputs;
+            inherit hostName;
+            inputs = inputs // {
+              inherit nixvim;
+            };
 
             # Set root device based on disk encryption and NVME has different naming
             disk.rootDevice =
@@ -86,6 +114,8 @@
             graphical = false;
             hypervisor = false;
             laptop = false;
+            # nixos-unstable nixpkgs, home-manager, and nixvim
+            unstable = false;
             persistDir = "/persist";
             vm = false;
             vnc = {
@@ -102,7 +132,7 @@
             username = "sears";
           } settings;
         in
-        lib.nixosSystem {
+        nixpkgs.lib.nixosSystem {
           # Include specialArgs and system
           inherit specialArgs;
           inherit (specialArgs) system;
@@ -118,7 +148,7 @@
 
               # Import the Home Manager modules
               [
-                inputs.home-manager.nixosModules.home-manager
+                home-manager.nixosModules.home-manager
                 {
                   home-manager = {
                     extraSpecialArgs = specialArgs;
@@ -165,17 +195,30 @@
             # Format Markdown and YAML files
             prettier = {
               enable = true;
-              excludes = [ "flake.lock" ];
+              # sops MAC breaks if prettier reflows the encrypted file
+              excludes = [
+                "flake.lock"
+                "secrets/.*"
+              ];
             };
 
             # Lint Markdown files
-            markdownlint.enable = true;
+            # MD013 is off because AGENTS.md on main is already past 80 columns
+            markdownlint = {
+              enable = true;
+              settings.configuration.MD013 = false;
+            };
 
             # Lint YAML files
             check-yaml.enable = true;
             yamllint = {
               enable = true;
-              settings.configData = "{extends: relaxed}";
+              settings.configData = ''
+                extends: relaxed
+                ignore: |
+                  secrets/
+                  .github/workflows/ci.yml
+              '';
             };
 
             # Format and lint shell scripts
@@ -196,6 +239,11 @@
             typos = {
               enable = true;
               settings.ignored-words = [ "noice" ];
+              # Age recipients and ciphertext are not prose
+              settings.exclude = [
+                ".sops.yaml"
+                "secrets/*"
+              ];
             };
           };
         };
@@ -229,6 +277,7 @@
         };
         sandy = mkHost {
           hostName = "sandy";
+          unstable = true;
           disk = {
             device = "/dev/nvme0n1";
             encrypt = true;
@@ -255,6 +304,20 @@
             clientIp = "192.168.122.1";
             resolution = "1920x1080";
           };
+        };
+        # Headless VM of test for CI. nixpkgs already exposes system.build.vm;
+        # this only turns off the display so serial logs are on stdio.
+        # The installed test host is unchanged.
+        test-vm = self.nixosConfigurations.test.extendModules {
+          modules = [
+            {
+              virtualisation.vmVariant.virtualisation = {
+                graphics = false;
+                memorySize = 2048;
+                diskSize = 4096;
+              };
+            }
+          ];
         };
       };
     };

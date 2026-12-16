@@ -76,6 +76,9 @@
     # Winapps directory
     ++ lib.optional (specialArgs.graphical && specialArgs.hypervisor) ".local/share/winapps"
 
+    # Grok Build CLI
+    ++ lib.optional specialArgs.extra ".grok"
+
     # GUI application directories
     ++ lib.optionals specialArgs.graphical [
       ".mozilla/firefox"
@@ -95,6 +98,7 @@
       ".local/share/remmina"
       ".local/share/Smart Code ltd/Stremio"
       ".stremio-server"
+      ".config/Grok Bot" # Grok Bot
     ];
   };
 }
