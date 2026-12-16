@@ -14,11 +14,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     impermanence.url = "github:nix-community/impermanence";
-    # Nixvim's own nixpkgs rev, so a floating nixpkgs pin does not rebuild plugins
-    nixvim = {
-      url = "github:nix-community/nixvim";
-      inputs.nixpkgs.url = "github:NixOS/nixpkgs/7687e73ff4391c39d61e37f5628756e47bfb0cdf";
-    };
+    nixvim.url = "github:nix-community/nixvim";
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     lanzaboote = {
       url = "github:nix-community/lanzaboote/v1.2.0";

@@ -28,9 +28,6 @@ lib.mkIf specialArgs.laptop {
     # Bluetooth manager
     blueman.enable = config.hardware.bluetooth.enable;
 
-    # Wifi lookup stays the nixpkgs BeaconDB default
-    # The sops drop-in overrides it when the Google key is rendered
-
     # Thunderbolt daemon
     hardware.bolt.enable = true;
 
