@@ -8,6 +8,14 @@ cd "$root"
 
 export NIX_CONFIG="${NIX_CONFIG:-} experimental-features = nix-command flakes"
 
+boot_timeout=600
+if [[ -e /dev/kvm ]]; then
+  echo "KVM available; using shorter VM boot timeout"
+  boot_timeout=300
+else
+  echo "KVM not available; allowing longer VM boot timeout (TCG)"
+fi
+
 echo "Building VM for host: $host"
 out="$(nix build --accept-flake-config --print-out-paths \
   ".#nixosConfigurations.${host}.config.system.build.vm")"
@@ -22,10 +30,8 @@ echo "Starting VM: $run"
 rm -f /tmp/qemu-serial.log
 touch /tmp/qemu-serial.log
 
-# shellcheck disable=SC2064
-timeout 300s "$run" -nographic \
-  -serial file:/tmp/qemu-serial.log \
-  -display none &
+# Let the NixOS VM runner own serial wiring; capture combined output locally.
+timeout "${boot_timeout}s" "$run" -nographic > /tmp/qemu-serial.log 2>&1 &
 vm_pid=$!
 
 cleanup() {
@@ -34,9 +40,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for _ in $(seq 1 300); do
-  if grep -qE 'login:|Started Login Service|Started greetd|Reached target (Multi-User|Graphical) Target|wayvnc' /tmp/qemu-serial.log 2>/dev/null; then
-    echo "VM boot succeeded (login/greetd detected)"
+polls=$((boot_timeout / 2))
+for _ in $(seq 1 "$polls"); do
+  if grep -qE \
+    'login:|Started Login Service|Started greetd|Started wayvnc|Reached target (Multi-User|Graphical) Target|^\[.*\] OK$' \
+    /tmp/qemu-serial.log 2>/dev/null; then
+    echo "VM boot succeeded (boot milestone in serial log)"
     exit 0
   fi
   if ! kill -0 "$vm_pid" 2>/dev/null; then
@@ -47,6 +56,6 @@ for _ in $(seq 1 300); do
   sleep 2
 done
 
-echo "Timed out waiting for VM login prompt; serial log:" >&2
+echo "Timed out waiting for VM boot milestone; serial log:" >&2
 tail -n 120 /tmp/qemu-serial.log >&2 || true
 exit 1

@@ -29,6 +29,16 @@ git commit -m "Rekey Google geolocation secret for sandy"
 
 Rebuild and reboot (or restart `geoclue.service`) so the Wi-Fi URL drop-in is installed.
 
+## Post-merge checklist (sandy)
+
+Merging this PR does **not** by itself enable Google geolocation on the laptop until you complete:
+
+- [ ] PQ age identity at `/persist/sops/age/key.txt`
+- [ ] Laptop `age1pq1…` recipient added to `.sops.yaml` and `sops updatekeys`
+- [ ] Real Google API key written into `secrets/google-geolocation-key.yaml`
+- [ ] `nixos-rebuild switch` on `sandy` and `systemctl restart geoclue.service`
+- [ ] GitHub repo secret `SOPS_AGE_KEY` set (CI only; optional for local builds)
+
 ## Grok apps (not sops)
 
 - **Grok Bot** (desktop): `~/.config/Grok Bot`
