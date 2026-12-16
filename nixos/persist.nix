@@ -9,7 +9,8 @@
   imports = [ specialArgs.inputs.impermanence.nixosModules.impermanence ];
 
   # Impermanence - directories/files to persist
-  environment.persistence."${specialArgs.persistDir}" = {
+  # Skip on hosts that set impermanent = false
+  environment.persistence."${specialArgs.persistDir}" = lib.mkIf (specialArgs.impermanent or true) {
     hideMounts = true;
     directories = [
       "/var/db/sudo/lectured" # warning message for first-time sudo use
