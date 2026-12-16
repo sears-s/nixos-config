@@ -6,8 +6,8 @@
   ...
 }:
 {
-  # Use the systemd-boot EFI boot loader
-  boot.loader = {
+  # Use the systemd-boot EFI boot loader (impermanent laptop/desktop hosts)
+  boot.loader = lib.mkIf (!specialArgs.router) {
     systemd-boot.enable = true;
     efi.canTouchEfiVariables = true;
   };
@@ -21,11 +21,11 @@
     inherit (specialArgs) hostName;
 
     # Enable firewall
-    firewall.enable = true;
+    firewall.enable = lib.mkDefault true;
 
     # DHCP by default
     # Conflicts with networkmanager module
-    useDHCP = lib.mkDefault true;
+    useDHCP = lib.mkIf (!specialArgs.router) (lib.mkDefault true);
   };
 
   # Nix specific
@@ -83,8 +83,8 @@
     # Firmware updater
     fwupd.enable = true;
 
-    # SSH server
-    openssh = {
+    # SSH server (router host configures OpenSSH in hosts/plankton-nixos.nix)
+    openssh = lib.mkIf (!specialArgs.router) {
       enable = true;
       settings = {
         AllowUsers = [ "${specialArgs.username}" ];
@@ -98,8 +98,8 @@
     # System version to base persistent data off of - do not change
     inherit (specialArgs) stateVersion;
 
-    # Update weekly from GitHub Flake
-    autoUpgrade = {
+    # Update weekly from GitHub Flake (not used on the OpenWrt-style router)
+    autoUpgrade = lib.mkIf (!specialArgs.router) {
       enable = true;
       allowReboot = true;
       rebootWindow = {
@@ -138,7 +138,8 @@
           "libvirt"
           "kvm"
         ];
-        hashedPasswordFile = "${specialArgs.persistDir}/hashedPassword";
+        hashedPasswordFile = lib.mkIf (specialArgs.impermanent or true) "${specialArgs.persistDir}/hashedPassword";
+        hashedPassword = lib.mkIf (!(specialArgs.impermanent or true)) "!";
         isNormalUser = true;
         openssh.authorizedKeys.keys = [ specialArgs.sshPublicKey ];
         shell = pkgs.fish;
@@ -147,7 +148,7 @@
   };
 
   # Enable Podman
-  virtualisation = {
+  virtualisation = lib.mkIf (!specialArgs.router) {
     containers.enable = true;
     podman = {
       enable = true;

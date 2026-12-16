@@ -25,6 +25,17 @@
       url = "github:winapps-org/winapps";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Plankton (Raspberry Pi router) uses NixOS 26.11 independently of sandy's 26.05 inputs.
+    nixpkgs-plankton.url = "github:nixos/nixpkgs/nixos-26.11";
+    home-manager-plankton = {
+      url = "github:nix-community/home-manager/release-26.11";
+      inputs.nixpkgs.follows = "nixpkgs-plankton";
+    };
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware/master";
+      inputs.nixpkgs.follows = "nixpkgs-plankton";
+    };
   };
 
   # nix.conf
@@ -100,6 +111,8 @@
             stateVersion = "24.11";
             system = "x86_64-linux";
             username = "sears";
+            impermanent = true;
+            router = false;
           } settings;
         in
         lib.nixosSystem {
@@ -130,6 +143,99 @@
                   };
                 }
               ];
+        };
+
+      # Raspberry Pi router host on NixOS 26.11 (does not use sandy's nixpkgs / home-manager inputs).
+      mkPlanktonHost =
+        { hostName, ... }@settings:
+        let
+          planktonLib = inputs.nixpkgs-plankton.lib;
+          specialArgs = planktonLib.recursiveUpdate {
+            inherit hostName;
+            inputs = inputs;
+            editor = "nvim";
+            extra = false;
+            graphical = false;
+            hypervisor = false;
+            impermanent = false;
+            laptop = false;
+            persistDir = "/persist";
+            router = true;
+            secureBoot = false;
+            security = false;
+            sshPrivateKeyName = "id_sears";
+            sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII7hoEjOMGwikB/6otPk2CDrBenABNgIjlWXQDqhmn9E Sears Schulz";
+            stateVersion = "26.11";
+            system = "aarch64-linux";
+            username = "sears";
+            vm = false;
+            vnc = {
+              enable = false;
+              clientIp = "127.0.0.1";
+              resolution = "1920x1080";
+            };
+            disk = {
+              device = "/dev/mmcblk0";
+              encrypt = false;
+              swapSize = "0";
+              tmpfsSize = "0";
+            };
+          } settings;
+          ifExists = path: planktonLib.optional (builtins.pathExists path) path;
+          planktonNixosModules =
+            planktonLib.filter (
+              path:
+              let
+                name = builtins.baseNameOf path;
+              in
+              name != "disk.nix" && name != "persist.nix"
+            ) (lib.filesystem.listFilesRecursive ./nixos);
+        in
+        planktonLib.nixosSystem {
+          inherit specialArgs;
+          inherit (specialArgs) system;
+          modules =
+            planktonNixosModules
+            ++ ifExists ./hosts/${hostName}-nixos.nix
+            ++ lib.optionals (settings.sdImage or false) [
+              "${inputs.nixpkgs-plankton}/nixos/modules/installer/sd-card/sd-image-aarch64.nix"
+              {
+                boot.supportedFilesystems.zfs = planktonLib.mkForce false;
+              }
+            ]
+            ++ [
+              inputs.home-manager-plankton.nixosModules.home-manager
+              {
+                home-manager = {
+                  extraSpecialArgs = specialArgs;
+                  useGlobalPkgs = true;
+                  useUserPackages = true;
+                  backupFileExtension = "bak";
+                  users.${specialArgs.username} = {
+                    imports =
+                      lib.filesystem.listFilesRecursive ./home
+                      ++ ifExists ./hosts/${hostName}-home.nix;
+                  };
+                };
+              }
+              {
+                boot.loader.grub.enable = planktonLib.mkForce false;
+                boot.loader.systemd-boot.enable = planktonLib.mkForce false;
+                boot.loader.generic-extlinux-compatible.enable = planktonLib.mkForce true;
+              }
+            ]
+            ++ planktonLib.optionals (!(settings.sdImage or false)) [
+              {
+                fileSystems."/" = {
+                  device = "/dev/mmcblk0p2";
+                  fsType = "ext4";
+                };
+                fileSystems."/boot/firmware" = {
+                  device = "/dev/mmcblk0p1";
+                  fsType = "vfat";
+                };
+              }
+            ];
         };
     in
     {
@@ -255,6 +361,13 @@
             clientIp = "192.168.122.1";
             resolution = "1920x1080";
           };
+        };
+        plankton = mkPlanktonHost {
+          hostName = "plankton";
+        };
+        plankton-sd-image = mkPlanktonHost {
+          hostName = "plankton";
+          sdImage = true;
         };
       };
     };
