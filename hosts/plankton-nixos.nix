@@ -317,6 +317,21 @@ in
       "2.openwrt.pool.ntp.org"
       "3.openwrt.pool.ntp.org"
     ];
+
+    # Router name on each VLAN, plus dns '1' names, so they resolve before a lease
+    # krabs and squid stay lease-only, and the WAN address is left out
+    extraHosts = ''
+      10.69.1.1 plankton
+      10.69.10.1 plankton
+      10.69.20.1 plankton
+      10.69.30.1 plankton
+      10.69.1.20 potty.lan potty
+      10.69.1.10 puff.lan puff
+      10.69.10.50 nfs.lan nfs
+      10.69.10.10 pearl.lan pearl
+      10.69.20.10 karen.lan karen
+      10.69.30.180 printer.lan printer
+    '';
   };
 
   services = {
@@ -342,7 +357,8 @@ in
       settings = {
         # bind-interfaces exits if a VLAN does not exist yet
         bind-dynamic = true;
-        interface = lanIfaces;
+        # NixOS resolves through 127.0.0.1, and lo stays off lanIfaces so it is not NATed or redirected
+        interface = lanIfaces ++ [ "lo" ];
         domain-needed = true;
         localise-queries = true;
         stop-dns-rebind = true;
@@ -370,10 +386,10 @@ in
           "trusted,10.69.20.51,10.69.20.250,255.255.255.0,12h"
           "untrusted,10.69.30.51,10.69.30.250,255.255.255.0,12h"
         ];
-        # Name is included only where the backup set dns '1'
+        # Every backup name is on the lease; dns '1' is extraHosts, not this list
         dhcp-host = [
-          "88:88:88:88:87:88,10.69.1.50" # krabs
-          "00:8A:76:E9:15:FD,10.69.10.20" # squid
+          "88:88:88:88:87:88,10.69.1.50,krabs"
+          "00:8A:76:E9:15:FD,10.69.10.20,squid"
           "C0:74:AD:C9:5A:38,10.69.1.20,potty"
           "34:98:B5:A4:06:1D,10.69.1.10,puff"
           "BC:24:11:2F:E5:FB,10.69.10.50,nfs"
