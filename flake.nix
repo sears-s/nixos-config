@@ -1,7 +1,6 @@
 {
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     disko = {
       url = "github:nix-community/disko/latest";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -11,36 +10,29 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     impermanence.url = "github:nix-community/impermanence";
-    nixvim.url = "github:nix-community/nixvim/nixos-26.05";
+    # Nixvim's own nixpkgs rev, so a floating nixpkgs pin does not rebuild plugins
+    nixvim = {
+      url = "github:nix-community/nixvim";
+      inputs.nixpkgs.url = "github:NixOS/nixpkgs/7687e73ff4391c39d61e37f5628756e47bfb0cdf";
+    };
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     lanzaboote = {
-      # v1.0.0 sets boot.bootspec.enable, which nixos-unstable rejects
       url = "github:nix-community/lanzaboote/v1.2.0";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
     winapps = {
       url = "github:winapps-org/winapps";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Sandy only; stable hosts keep the release-26.05 home-manager and nixvim
-    home-manager-unstable = {
-      url = "github:nix-community/home-manager";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
-    };
-    # Nixvim's own nixpkgs rev. Floating nixos-unstable makes it warn and rebuild plugins.
-    nixvim-unstable = {
-      url = "github:nix-community/nixvim";
-      inputs.nixpkgs.url = "github:NixOS/nixpkgs/7687e73ff4391c39d61e37f5628756e47bfb0cdf";
-    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Own nixpkgs pin so nixos-26.05 is not followed and the numtide cache still hits
+    # Own nixpkgs pin so the numtide cache still hits
     llm-agents.url = "github:numtide/llm-agents.nix";
   };
 
@@ -78,19 +70,10 @@
       mkHost =
         { hostName, ... }@settings:
         let
-          # Sandy uses nixos-unstable; other hosts stay on inputs.nixpkgs
-          unstable = settings.unstable or false;
-          nixpkgs = if unstable then inputs.nixpkgs-unstable else inputs.nixpkgs;
-          home-manager = if unstable then inputs.home-manager-unstable else inputs.home-manager;
-          nixvim = if unstable then inputs.nixvim-unstable else inputs.nixvim;
-
           # Recursively merge default settings with host-specific settings (take precedence)
           specialArgs = lib.recursiveUpdate {
             # Include hostname and inputs
-            inherit hostName;
-            inputs = inputs // {
-              inherit nixvim;
-            };
+            inherit hostName inputs;
 
             # Set root device based on disk encryption and NVME has different naming
             disk.rootDevice =
@@ -114,8 +97,6 @@
             graphical = false;
             hypervisor = false;
             laptop = false;
-            # nixos-unstable nixpkgs, home-manager, and nixvim
-            unstable = false;
             persistDir = "/persist";
             vm = false;
             vnc = {
@@ -132,7 +113,7 @@
             username = "sears";
           } settings;
         in
-        nixpkgs.lib.nixosSystem {
+        inputs.nixpkgs.lib.nixosSystem {
           # Include specialArgs and system
           inherit specialArgs;
           inherit (specialArgs) system;
@@ -148,7 +129,7 @@
 
               # Import the Home Manager modules
               [
-                home-manager.nixosModules.home-manager
+                inputs.home-manager.nixosModules.home-manager
                 {
                   home-manager = {
                     extraSpecialArgs = specialArgs;
@@ -213,7 +194,6 @@
                 extends: relaxed
                 ignore: |
                   secrets/
-                  .github/workflows/ci.yml
               '';
             };
 
@@ -273,7 +253,6 @@
         };
         sandy = mkHost {
           hostName = "sandy";
-          unstable = true;
           disk = {
             device = "/dev/nvme0n1";
             encrypt = true;

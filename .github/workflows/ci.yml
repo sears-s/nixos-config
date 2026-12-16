@@ -38,14 +38,6 @@ jobs:
           enable_kvm: true
           extra_nix_config: |
             experimental-features = nix-command flakes
-            extra-substituters = https://lanzaboote.cachix.org
-            extra-substituters = https://nix-community.cachix.org
-            extra-substituters = https://winapps.cachix.org
-            extra-substituters = https://cache.numtide.com
-            extra-trusted-public-keys = lanzaboote.cachix.org-1:Nt9//zGmqkg1k5iu+B3bkj3OmHKjSw9pvf3faffLLNk=
-            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
-            extra-trusted-public-keys = winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g=
-            extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
 
       - name: Check flake
         run: nix flake check --accept-flake-config

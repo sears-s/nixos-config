@@ -98,7 +98,7 @@
       ".local/share/remmina"
       ".local/share/Smart Code ltd/Stremio"
       ".stremio-server"
-      ".config/Grok Bot" # Grok Bot
+      ".config/Grok Bot"
     ];
   };
 }

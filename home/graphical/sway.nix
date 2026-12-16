@@ -296,13 +296,6 @@ lib.mkIf specialArgs.graphical {
   wayland.windowManager.sway = {
     enable = true;
 
-    # Use unstable version since Chromium crashing
-    # https://github.com/swaywm/sway/issues/8194
-    # Hosts already on nixos-unstable use that nixpkgs' Sway
-    package = lib.mkIf (
-      !specialArgs.unstable
-    ) specialArgs.inputs.nixpkgs-unstable.legacyPackages.${specialArgs.system}.sway;
-
     # Fix Java applications
     extraSessionCommands = ''
       export _JAVA_AWT_WM_NONREPARENTING=1
