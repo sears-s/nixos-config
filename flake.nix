@@ -25,6 +25,21 @@
       url = "github:winapps-org/winapps";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Plankton only; other hosts stay on the inputs above
+    nixpkgs-plankton.url = "github:nixos/nixpkgs/nixos-26.11";
+    home-manager-plankton = {
+      url = "github:nix-community/home-manager/release-26.11";
+      inputs.nixpkgs.follows = "nixpkgs-plankton";
+    };
+    disko-plankton = {
+      url = "github:nix-community/disko/latest";
+      inputs.nixpkgs.follows = "nixpkgs-plankton";
+    };
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware";
+      inputs.nixpkgs.follows = "nixpkgs-plankton";
+    };
   };
 
   # nix.conf
@@ -57,8 +72,22 @@
 
       # Function to make a host for nixosConfigurations
       mkHost =
-        { hostName, ... }@settings:
+        {
+          hostName,
+          # One host can pin another nixpkgs without a second copy of this builder
+          nixpkgs ? inputs.nixpkgs,
+          homeManager ? inputs.home-manager,
+          ...
+        }@settings:
         let
+          inherit (nixpkgs) lib;
+
+          # Per-host nixpkgs arguments are not host settings
+          hostSettings = builtins.removeAttrs settings [
+            "nixpkgs"
+            "homeManager"
+          ];
+
           # Recursively merge default settings with host-specific settings (take precedence)
           specialArgs = lib.recursiveUpdate {
             # Include hostname and inputs
@@ -100,7 +129,7 @@
             stateVersion = "24.11";
             system = "x86_64-linux";
             username = "sears";
-          } settings;
+          } hostSettings;
         in
         lib.nixosSystem {
           # Include specialArgs and system
@@ -118,7 +147,7 @@
 
               # Import the Home Manager modules
               [
-                inputs.home-manager.nixosModules.home-manager
+                homeManager.nixosModules.home-manager
                 {
                   home-manager = {
                     extraSpecialArgs = specialArgs;
@@ -255,6 +284,20 @@
             clientIp = "192.168.122.1";
             resolution = "1920x1080";
           };
+        };
+        # Raspberry Pi 4 wired router; Wi-Fi stays on the Grandstream AP
+        plankton = mkHost {
+          hostName = "plankton";
+          nixpkgs = inputs.nixpkgs-plankton;
+          homeManager = inputs.home-manager-plankton;
+          # Replace before install: ls -l /dev/disk/by-id/usb-*
+          disk.device = "/dev/disk/by-id/usb-REPLACE-WITH-YOUR-SSD";
+          # nixvim is pinned to the 26.05 input
+          extra = false;
+          # Normal ext4 root, not the tmpfs layout in nixos/disk.nix
+          impermanent = false;
+          stateVersion = "26.11";
+          system = "aarch64-linux";
         };
       };
     };
