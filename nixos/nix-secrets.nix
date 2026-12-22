@@ -6,7 +6,6 @@
   ...
 }:
 let
-  # Impermanent hosts keep identities and the deploy key under persistDir
   secretsDir =
     if (config.environment.persistence or { }) ? ${specialArgs.persistDir} then
       "${specialArgs.persistDir}/nix-secrets"

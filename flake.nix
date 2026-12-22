@@ -14,7 +14,6 @@
     };
     impermanence.url = "github:nix-community/impermanence";
     lanzaboote.url = "github:nix-community/lanzaboote/v1.2.0";
-    # Own nixpkgs pin so the numtide cache still hits
     llm-agents.url = "github:numtide/llm-agents.nix";
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     nix-secrets = {
@@ -37,14 +36,14 @@
   nixConfig = {
     # Add more binary caches
     extra-substituters = [
+      "https://cache.numtide.com"
       "https://nix-community.cachix.org"
       "https://winapps.cachix.org"
-      "https://cache.numtide.com"
     ];
     extra-trusted-public-keys = [
+      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       "winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g="
-      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
     ];
   };
 
@@ -181,9 +180,7 @@
             check-yaml.enable = true;
             yamllint = {
               enable = true;
-              settings.configData = ''
-                extends: relaxed
-              '';
+              settings.configData = "{extends: relaxed}";
             };
 
             # Format and lint shell scripts

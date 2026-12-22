@@ -1,4 +1,4 @@
-name: CI
+name: Build & Check
 on:
   pull_request:
   push:
@@ -6,6 +6,11 @@ on:
       - main
   workflow_dispatch:
   workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
+        default: ""
 
 # pull_request and push use different refs, so they do not cancel each other
 concurrency:
@@ -22,35 +27,15 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - name: Resolve checkout ref
-        id: checkout
-        if: ${{ !contains(github.workflow_ref, '.github/workflows/ci.yml@') }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          main_sha="$(
-            gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha
-          )"
-          if [ "${GITHUB_SHA}" != "${main_sha}" ]; then
-            echo "ref=main" >> "${GITHUB_OUTPUT}"
-          fi
-
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.checkout.outputs.ref }}
+          ref: ${{ inputs.ref }}
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@v31
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
         with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-
-      - name: Load secrets deploy key
-        uses: webfactory/ssh-agent@v0.9.1
-        with:
-          ssh-private-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
+          deploy-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
 
       - name: Build host matrix
         id: matrix
@@ -83,35 +68,15 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Resolve checkout ref
-        id: checkout
-        if: ${{ !contains(github.workflow_ref, '.github/workflows/ci.yml@') }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          main_sha="$(
-            gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha
-          )"
-          if [ "${GITHUB_SHA}" != "${main_sha}" ]; then
-            echo "ref=main" >> "${GITHUB_OUTPUT}"
-          fi
-
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.checkout.outputs.ref }}
+          ref: ${{ inputs.ref }}
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@v31
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
         with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-
-      - name: Load secrets deploy key
-        uses: webfactory/ssh-agent@v0.9.1
-        with:
-          ssh-private-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
+          deploy-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
 
       - name: Check flake
         run: nix flake check
@@ -130,40 +95,20 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
     steps:
-      - name: Resolve checkout ref
-        id: checkout
-        if: ${{ !contains(github.workflow_ref, '.github/workflows/ci.yml@') }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          main_sha="$(
-            gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha
-          )"
-          if [ "${GITHUB_SHA}" != "${main_sha}" ]; then
-            echo "ref=main" >> "${GITHUB_OUTPUT}"
-          fi
-
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.checkout.outputs.ref }}
+          ref: ${{ inputs.ref }}
 
       - name: Free disk space
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: true
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@v31
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
         with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-            accept-flake-config = true
-
-      - name: Load secrets deploy key
-        uses: webfactory/ssh-agent@v0.9.1
-        with:
-          ssh-private-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
+          deploy-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
 
       - name: Build ${{ matrix.host }}
         run: |
