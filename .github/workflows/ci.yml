@@ -29,6 +29,7 @@ jobs:
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
+            accept-flake-config = true
 
       - name: Load secrets deploy key
         uses: webfactory/ssh-agent@v0.9.1
@@ -38,7 +39,7 @@ jobs:
       - name: Build host matrix
         id: matrix
         run: |
-          matrix=$(nix eval --json --accept-flake-config \
+          matrix=$(nix eval --json \
             .#nixosConfigurations --apply "$(cat <<'EOF'
           hosts:
           let
@@ -74,6 +75,7 @@ jobs:
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
+            accept-flake-config = true
 
       - name: Load secrets deploy key
         uses: webfactory/ssh-agent@v0.9.1
@@ -81,7 +83,7 @@ jobs:
           ssh-private-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
 
       - name: Check flake
-        run: nix flake check --accept-flake-config
+        run: nix flake check
 
       - name: Garbage-collect Nix store
         if: always()
@@ -110,6 +112,7 @@ jobs:
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
+            accept-flake-config = true
 
       - name: Load secrets deploy key
         uses: webfactory/ssh-agent@v0.9.1
@@ -121,7 +124,6 @@ jobs:
           host='${{ matrix.host }}'
           nix build \
             ".#nixosConfigurations.${host}.config.system.build.toplevel" \
-            --accept-flake-config \
             --print-build-logs
 
       - name: Garbage-collect Nix store
