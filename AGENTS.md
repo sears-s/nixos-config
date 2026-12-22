@@ -16,6 +16,8 @@
   unless the code they describe is removed.
 - Reuse before adding. Extend an existing module or list instead of
   creating a new file or structure.
+- Reuse an existing attribute block rather than opening a duplicate
+  dotted path for the same parent attrset.
 - Changing or refactoring existing code is fine if Sears approved it
   or it is significantly better. Name every such change in the PR
   description.

@@ -18,10 +18,10 @@
     ];
     kernelModules = [ "kvm-intel" ];
   };
-  hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
-
-  # UHD 620 (Kaby Lake R) needs the iHD VA-API driver; NixOS does not install it by default
-  hardware.graphics.extraPackages = [ pkgs.intel-media-driver ];
+  hardware = {
+    cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+    graphics.extraPackages = [ pkgs.intel-media-driver ];
+  };
 
   # Tailscale client
   services.tailscale.enable = true;
