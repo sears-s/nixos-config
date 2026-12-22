@@ -76,7 +76,6 @@
     # Winapps directory
     ++ lib.optional (specialArgs.graphical && specialArgs.hypervisor) ".local/share/winapps"
 
-    # Grok Build CLI
     ++ lib.optional specialArgs.extra ".grok"
 
     # GUI application directories

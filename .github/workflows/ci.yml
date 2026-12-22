@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  nixos:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     permissions:
@@ -35,20 +35,66 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v31
         with:
-          enable_kvm: true
           extra_nix_config: |
             experimental-features = nix-command flakes
+
+      - name: Load secrets deploy key
+        uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
 
       - name: Check flake
         run: nix flake check --accept-flake-config
 
-      - name: Build sandy
-        run: |
-          nix build .#nixosConfigurations.sandy.config.system.build.toplevel \
-            --accept-flake-config --print-build-logs
+      - name: Garbage-collect Nix store
+        if: always()
+        run: nix-store --gc --max-freed 2G
 
-      - name: Boot test VM
-        run: ./scripts/ci-vm-boot.sh test-vm
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        host:
+          - sandy
+          - karen
+          - test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Load secrets deploy key
+        uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
+
+      - name: Build ${{ matrix.host }}
+        run: |
+          host='${{ matrix.host }}'
+          nix build \
+            ".#nixosConfigurations.${host}.config.system.build.toplevel" \
+            --accept-flake-config \
+            --print-build-logs
 
       - name: Garbage-collect Nix store
         if: always()

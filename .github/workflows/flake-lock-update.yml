@@ -15,6 +15,10 @@ jobs:
           ref: ${{ github.head_ref }}
       - name: Install Nix
         uses: cachix/install-nix-action@v31
+      - name: Load secrets deploy key
+        uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
       - name: Update flake.lock
         run: nix flake update --accept-flake-config
       - name: Commit and push the change

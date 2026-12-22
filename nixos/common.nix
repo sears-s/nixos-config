@@ -111,7 +111,7 @@
     };
   };
 
-  # Skip when ~/proj/nixos-config is dirty or has commits that are not on origin/main
+  # Skip when ~/proj/nixos-config is dirty or any local branch has unpushed commits
   # Exit 1 skips the unit and does not mark it failed
   systemd.services.nixos-upgrade.serviceConfig.ExecCondition =
     let
@@ -134,13 +134,29 @@
       notify() {
         uid=$(id -u "$user")
         runtime="/run/user/''${uid}"
-        if [ -S "''${runtime}/bus" ]; then
-          ${runuser} -u "$user" -- env \
-            XDG_RUNTIME_DIR="$runtime" \
-            DBUS_SESSION_BUS_ADDRESS="unix:path=''${runtime}/bus" \
-            WAYLAND_DISPLAY="wayland-1" \
-            ${notifySend} "NixOS auto-upgrade skipped" "$1" || true
+        if [ ! -S "''${runtime}/bus" ]; then
+          return 0
         fi
+        # Newest wayland-* socket under the user runtime dir
+        wayland_display=
+        wayland_mtime=0
+        for sock in "''${runtime}"/wayland-*; do
+          if [ -S "$sock" ]; then
+            mtime=$(stat -c %Y "$sock")
+            if [ "$mtime" -ge "$wayland_mtime" ]; then
+              wayland_mtime=$mtime
+              wayland_display=$(basename "$sock")
+            fi
+          fi
+        done
+        if [ -z "$wayland_display" ]; then
+          return 0
+        fi
+        ${runuser} -u "$user" -- env \
+          XDG_RUNTIME_DIR="$runtime" \
+          DBUS_SESSION_BUS_ADDRESS="unix:path=''${runtime}/bus" \
+          WAYLAND_DISPLAY="$wayland_display" \
+          ${notifySend} "NixOS auto-upgrade skipped" "$1" || true
       }
 
       on_skip() {
@@ -162,18 +178,13 @@
         on_skip "uncommitted changes"
       fi
 
-      # Download objects so merge-base can see origin/main; not a shallow fetch
-      git_ro fetch --no-tags origin 'refs/heads/main:refs/remotes/origin/main' || on_skip "could not fetch origin/main"
+      # Download every origin branch so unpushed commits are visible; not a shallow fetch
+      git_ro fetch --no-tags --prune origin '+refs/heads/*:refs/remotes/origin/*' || on_skip "could not fetch origin"
 
-      local_sha=$(git_ro rev-parse HEAD)
-      remote_sha=$(git_ro rev-parse refs/remotes/origin/main)
-      if [ "$local_sha" = "$remote_sha" ]; then
-        exit 0
+      unpushed=$(git_ro rev-list --branches --not --remotes --count) || on_skip "could not list unpushed commits"
+      if [ "$unpushed" != 0 ]; then
+        on_skip "unpushed commits"
       fi
-      if git_ro merge-base --is-ancestor "$local_sha" "$remote_sha"; then
-        exit 0
-      fi
-      on_skip "unpushed commits"
     '';
 
   # Set the timezone

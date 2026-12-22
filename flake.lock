@@ -328,6 +328,26 @@
         "type": "github"
       }
     },
+    "nix-secrets": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797669279,
+        "narHash": "sha256-SNC/EQEOoc4WZL8T+H1Gam3t5uKOcoFQZtNUN6p5hNQ=",
+        "owner": "unnamed-systems",
+        "repo": "nix-secrets",
+        "rev": "7f59b79da8cba39b8b61d0e96d222ad1d721924d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "unnamed-systems",
+        "repo": "nix-secrets",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1768564909,
@@ -443,9 +463,10 @@
         "lanzaboote": "lanzaboote",
         "llm-agents": "llm-agents",
         "nix-flatpak": "nix-flatpak",
+        "nix-secrets": "nix-secrets",
         "nixpkgs": "nixpkgs_3",
         "nixvim": "nixvim",
-        "sops-nix": "sops-nix",
+        "secrets": "secrets",
         "winapps": "winapps"
       }
     },
@@ -470,24 +491,20 @@
         "type": "github"
       }
     },
-    "sops-nix": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
+    "secrets": {
+      "flake": false,
       "locked": {
-        "lastModified": 1796436265,
-        "narHash": "sha256-FvrkC+tXHYwaAMUzBfKDwbQIvxBHfwhRmUEOt8Tr8gc=",
-        "owner": "Mic92",
-        "repo": "sops-nix",
-        "rev": "c60841d57ffe90c58b845298e873b63cca15afdd",
-        "type": "github"
+        "lastModified": 1797898076,
+        "narHash": "sha256-BDyLvaW5XajFe83b2UIOpFqcAyXB8FmvNTPUv4oevbg=",
+        "ref": "refs/heads/main",
+        "rev": "e8ccd9743f6159411c4c9d34dd0e1a63db752b1a",
+        "revCount": 1,
+        "type": "git",
+        "url": "ssh://git@github.com/sears-s/nix-secrets"
       },
       "original": {
-        "owner": "Mic92",
-        "repo": "sops-nix",
-        "type": "github"
+        "type": "git",
+        "url": "ssh://git@github.com/sears-s/nix-secrets"
       }
     },
     "systems": {

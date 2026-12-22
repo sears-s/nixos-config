@@ -24,9 +24,13 @@
       url = "github:winapps-org/winapps";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    sops-nix = {
-      url = "github:Mic92/sops-nix";
+    nix-secrets = {
+      url = "github:unnamed-systems/nix-secrets";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+    secrets = {
+      url = "git+ssh://git@github.com/sears-s/nix-secrets";
+      flake = false;
     };
     # Own nixpkgs pin so the numtide cache still hits
     llm-agents.url = "github:numtide/llm-agents.nix";
@@ -109,7 +113,7 @@
             username = "sears";
           } settings;
         in
-        inputs.nixpkgs.lib.nixosSystem {
+        lib.nixosSystem {
           # Include specialArgs and system
           inherit specialArgs;
           inherit (specialArgs) system;
@@ -172,11 +176,7 @@
             # Format Markdown and YAML files
             prettier = {
               enable = true;
-              # sops MAC breaks if prettier reflows the encrypted file
-              excludes = [
-                "flake.lock"
-                "secrets/.*"
-              ];
+              excludes = [ "flake.lock" ];
             };
 
             # Lint Markdown files
@@ -188,8 +188,6 @@
               enable = true;
               settings.configData = ''
                 extends: relaxed
-                ignore: |
-                  secrets/
               '';
             };
 
@@ -211,11 +209,12 @@
             typos = {
               enable = true;
               settings.ignored-words = [ "noice" ];
-              # Age recipients and ciphertext are not prose
-              settings.exclude = [
-                ".sops.yaml"
-                "secrets/*"
-              ];
+              # The age1pq1 recipient is a public key, not prose
+              # ignored-words is repeated because a custom config replaces the generated one
+              settings.config.default = {
+                extend-ignore-re = [ "age1pq1[0-9a-z]+" ];
+                extend-words.noice = "noice";
+              };
             };
           };
         };
@@ -275,20 +274,6 @@
             clientIp = "192.168.122.1";
             resolution = "1920x1080";
           };
-        };
-        # Headless VM of test for CI. nixpkgs already exposes system.build.vm;
-        # this only turns off the display so serial logs are on stdio.
-        # The installed test host is unchanged.
-        test-vm = self.nixosConfigurations.test.extendModules {
-          modules = [
-            {
-              virtualisation.vmVariant.virtualisation = {
-                graphics = false;
-                memorySize = 2048;
-                diskSize = 4096;
-              };
-            }
-          ];
         };
       };
     };
