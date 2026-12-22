@@ -1,6 +1,5 @@
 {
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     disko = {
       url = "github:nix-community/disko/latest";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -14,26 +13,27 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     impermanence.url = "github:nix-community/impermanence";
-    nixvim.url = "github:nix-community/nixvim";
-    nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     lanzaboote = {
       url = "github:nix-community/lanzaboote/v1.2.0";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # Own nixpkgs pin so the numtide cache still hits
+    llm-agents.url = "github:numtide/llm-agents.nix";
+    nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
+    nix-secrets = {
+      url = "github:unnamed-systems/nix-secrets";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixvim.url = "github:nix-community/nixvim";
+    secrets = {
+      url = "git+ssh://git@github.com/sears-s/nix-secrets";
+      flake = false;
     };
     winapps = {
       url = "github:winapps-org/winapps";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nix-secrets = {
-      url = "github:unnamed-systems/nix-secrets";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    secrets = {
-      url = "git+ssh://git@github.com/sears-s/nix-secrets";
-      flake = false;
-    };
-    # Own nixpkgs pin so the numtide cache still hits
-    llm-agents.url = "github:numtide/llm-agents.nix";
   };
 
   # nix.conf
