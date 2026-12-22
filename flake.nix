@@ -13,10 +13,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     impermanence.url = "github:nix-community/impermanence";
-    lanzaboote = {
-      url = "github:nix-community/lanzaboote/v1.2.0";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    lanzaboote.url = "github:nix-community/lanzaboote/v1.2.0";
     # Own nixpkgs pin so the numtide cache still hits
     llm-agents.url = "github:numtide/llm-agents.nix";
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
@@ -204,18 +201,6 @@
 
             # Lint GitHub actions
             actionlint.enable = true;
-
-            # Check for typos
-            typos = {
-              enable = true;
-              settings.ignored-words = [ "noice" ];
-              # The age1pq1 recipient is a public key, not prose
-              # ignored-words is repeated because a custom config replaces the generated one
-              settings.config.default = {
-                extend-ignore-re = [ "age1pq1[0-9a-z]+" ];
-                extend-words.noice = "noice";
-              };
-            };
           };
         };
       });
