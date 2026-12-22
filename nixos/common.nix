@@ -112,7 +112,6 @@
   };
 
   # Skip when ~/proj/nixos-config is dirty or any local branch has unpushed commits
-  # Exit 1 skips the unit and does not mark it failed
   systemd.services.nixos-upgrade.serviceConfig.ExecCondition =
     let
       user = specialArgs.username;
