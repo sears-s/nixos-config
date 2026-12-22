@@ -12,6 +12,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Host list comes from flake.nix so CI does not keep a second copy
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Load secrets deploy key
+        uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
+
+      - name: Build host matrix
+        id: matrix
+        run: |
+          matrix=$(nix eval --json --accept-flake-config \
+            .#nixosConfigurations --apply "$(cat <<'EOF'
+          hosts:
+          let
+            runner = system:
+              if system == "x86_64-linux" then
+                "ubuntu-latest"
+              else if system == "aarch64-linux" then
+                "ubuntu-24.04-arm"
+              else
+                throw "unsupported system ${system}";
+          in {
+            include = map (host: {
+              inherit host;
+              runner =
+                runner hosts.${host}.pkgs.stdenv.hostPlatform.system;
+            }) (builtins.attrNames hosts);
+          }
+          EOF
+          )")
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 300
@@ -51,17 +99,14 @@ jobs:
         run: nix-store --gc --max-freed 2G
 
   build:
-    runs-on: ubuntu-latest
+    needs: discover
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 300
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      matrix:
-        host:
-          - sandy
-          - karen
-          - test
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

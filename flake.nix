@@ -260,21 +260,6 @@
           secureBoot = true;
           security = true;
         };
-        test = mkHost {
-          hostName = "test";
-          disk = {
-            device = "/dev/vda";
-            swapSize = "8G";
-            tmpfsSize = "2G";
-          };
-          graphical = true;
-          vm = true;
-          vnc = {
-            enable = true;
-            clientIp = "192.168.122.1";
-            resolution = "1920x1080";
-          };
-        };
       };
     };
 }
