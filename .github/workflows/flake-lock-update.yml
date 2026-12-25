@@ -8,17 +8,30 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
+    outputs:
+      changes_detected: ${{ steps.commit.outputs.changes_detected }}
     steps:
       - name: Checkout the git repository
         uses: actions/checkout@v4
         with:
           ref: ${{ github.head_ref }}
-      - name: Install Nix
-        uses: cachix/install-nix-action@v31
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+        with:
+          deploy-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
       - name: Update flake.lock
-        run: nix flake update --accept-flake-config
+        run: nix flake update
       - name: Commit and push the change
+        id: commit
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: Weekly flake.lock update
           file_pattern: flake.lock
+
+  ci:
+    needs: flake-lock-update
+    if: needs.flake-lock-update.outputs.changes_detected == 'true'
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: main
+    secrets: inherit

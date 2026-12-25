@@ -1,7 +1,5 @@
 {
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     disko = {
       url = "github:nix-community/disko/latest";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -11,15 +9,22 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     impermanence.url = "github:nix-community/impermanence";
-    nixvim.url = "github:nix-community/nixvim/nixos-26.05";
+    lanzaboote.url = "github:nix-community/lanzaboote/v1.2.0";
+    llm-agents.url = "github:numtide/llm-agents.nix";
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
-    lanzaboote = {
-      url = "github:nix-community/lanzaboote/v1.0.0";
+    nix-secrets = {
+      url = "github:unnamed-systems/nix-secrets";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixvim.url = "github:nix-community/nixvim";
+    secrets = {
+      url = "git+ssh://git@github.com/sears-s/nix-secrets";
+      flake = false;
     };
     winapps = {
       url = "github:winapps-org/winapps";
@@ -31,12 +36,12 @@
   nixConfig = {
     # Add more binary caches
     extra-substituters = [
-      "https://lanzaboote.cachix.org"
+      "https://cache.numtide.com"
       "https://nix-community.cachix.org"
       "https://winapps.cachix.org"
     ];
     extra-trusted-public-keys = [
-      "lanzaboote.cachix.org-1:Nt9//zGmqkg1k5iu+B3bkj3OmHKjSw9pvf3faffLLNk="
+      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       "winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g="
     ];
@@ -191,12 +196,6 @@
 
             # Lint GitHub actions
             actionlint.enable = true;
-
-            # Check for typos
-            typos = {
-              enable = true;
-              settings.ignored-words = [ "noice" ];
-            };
           };
         };
       });
@@ -240,21 +239,6 @@
           laptop = true;
           secureBoot = true;
           security = true;
-        };
-        test = mkHost {
-          hostName = "test";
-          disk = {
-            device = "/dev/vda";
-            swapSize = "8G";
-            tmpfsSize = "2G";
-          };
-          graphical = true;
-          vm = true;
-          vnc = {
-            enable = true;
-            clientIp = "192.168.122.1";
-            resolution = "1920x1080";
-          };
         };
       };
     };

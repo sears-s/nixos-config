@@ -1,0 +1,20 @@
+name: Setup Nix
+description: Install Nix and load the secrets deploy key
+inputs:
+  deploy-key:
+    description: SSH private key for the private secrets repository
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install Nix
+      uses: cachix/install-nix-action@v31
+      with:
+        extra_nix_config: |
+          experimental-features = nix-command flakes
+          accept-flake-config = true
+
+    - name: Load secrets deploy key
+      uses: webfactory/ssh-agent@v0.9.1
+      with:
+        ssh-private-key: ${{ inputs.deploy-key }}

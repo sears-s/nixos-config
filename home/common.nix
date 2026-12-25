@@ -39,8 +39,7 @@
         };
         grep = lib.mkIf config.programs.ripgrep.enable "rg";
         impls = "sudo find / -mount -type f -printf '%h/%f\\n' | grep -iv cache | less";
-        # TODO: remove --impure when builins.readFile removed from geoclue
-        nixr = "sudo nixos-rebuild switch --flake /home/${specialArgs.username}/proj/nixos-config/ --accept-flake-config --impure";
+        nixr = "sudo nixos-rebuild switch --flake /home/${specialArgs.username}/proj/nixos-config/ --accept-flake-config";
         top = lib.mkIf config.programs.bottom.enable "bottom";
       };
     };
@@ -53,7 +52,6 @@
         core.editor = specialArgs.editor;
         credential.helper = "libsecret";
         gpg.format = "ssh";
-        http."https://code.levelup.cce.af.mil".sslVerify = false;
         init.defaultBranch = "main";
         push.autoSetupRemote = true;
         user = {

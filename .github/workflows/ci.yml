@@ -1,0 +1,122 @@
+name: Build & Check
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
+        default: ""
+
+# pull_request and push use different refs, so they do not cancel each other
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Host list comes from flake.nix so CI does not keep a second copy
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+        with:
+          deploy-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
+
+      - name: Build host matrix
+        id: matrix
+        run: |
+          matrix=$(nix eval --json \
+            .#nixosConfigurations --apply "$(cat <<'EOF'
+          hosts:
+          let
+            runner = system:
+              if system == "x86_64-linux" then
+                "ubuntu-latest"
+              else if system == "aarch64-linux" then
+                "ubuntu-24.04-arm"
+              else
+                throw "unsupported system ${system}";
+          in {
+            include = map (host: {
+              inherit host;
+              runner =
+                runner hosts.${host}.pkgs.stdenv.hostPlatform.system;
+            }) (builtins.attrNames hosts);
+          }
+          EOF
+          )")
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+        with:
+          deploy-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
+
+      - name: Check flake
+        run: nix flake check
+
+      - name: Garbage-collect Nix store
+        if: always()
+        run: nix-store --gc --max-freed 2G
+
+  build:
+    needs: discover
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+        with:
+          deploy-key: ${{ secrets.NIX_SECRETS_DEPLOY_KEY }}
+
+      - name: Build ${{ matrix.host }}
+        run: |
+          host='${{ matrix.host }}'
+          nix build \
+            ".#nixosConfigurations.${host}.config.system.build.toplevel" \
+            --print-build-logs
+
+      - name: Garbage-collect Nix store
+        if: always()
+        run: nix-store --gc --max-freed 2G
