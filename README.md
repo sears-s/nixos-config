@@ -41,6 +41,84 @@ Run the installer for the desired configuration:
 ./scripts/install.sh <hostname>
 ```
 
+## Secrets
+
+Encrypted secrets live in the private `sears-s/nix-secrets` repository.
+That repository has no flake. Hosts decrypt with an age identity from
+`nixos/nix-secrets.nix`. Auto-upgrade fetches the private repo with a
+deploy key.
+
+On impermanent hosts, keep the identity and deploy key under
+`/persist/nix-secrets`. Otherwise use `/var/lib/nix-secrets`.
+
+### Age identity
+
+Create the directory, then generate a PQ identity or restore an
+existing one to the same path, owner, and mode:
+
+```bash
+sudo mkdir -p /persist/nix-secrets
+sudo nix-secrets keygen -o /persist/nix-secrets/identities.txt
+sudo chown root:root /persist/nix-secrets/identities.txt
+sudo chmod 0600 /persist/nix-secrets/identities.txt
+```
+
+If `nix-secrets` is not installed yet:
+
+```bash
+sudo nix run github:unnamed-systems/nix-secrets -- keygen \
+  -o /persist/nix-secrets/identities.txt
+```
+
+The public key is the `# public key: age1pq1...` line in that file.
+List that recipient in `security.nix-secrets.defaultRecipients` in
+`nixos/nix-secrets.nix`. Commit only the public key.
+
+### Deploy key
+
+```bash
+sudo ssh-keygen -t ed25519 -N "" -f /persist/nix-secrets/deploy_key
+```
+
+Add `deploy_key.pub` as a read-only deploy key on `sears-s/nix-secrets`.
+
+### Editing secrets
+
+Clone the private repo to the `storagePath` used by this config:
+
+```bash
+git clone git@github.com:sears-s/nix-secrets.git ~/proj/nix-secrets
+```
+
+From `~/proj/nixos-config`, edit a secret declared for that host:
+
+```bash
+nix run github:unnamed-systems/nix-secrets -- edit \
+  --flake .#<host> <secret-name>
+```
+
+Commit and push the `.enc` file to `sears-s/nix-secrets`, then update
+the flake input:
+
+```bash
+nix flake update secrets
+```
+
+### First rebuild
+
+Before `programs.ssh` is active, fetch the private input with the
+deploy key:
+
+```bash
+sudo GIT_SSH_COMMAND="ssh -i /persist/nix-secrets/deploy_key \
+  -o IdentitiesOnly=yes" \
+  nixos-rebuild switch \
+  --flake /home/sears/proj/nixos-config/ \
+  --accept-flake-config
+```
+
+Later switches use `deploy_key` automatically through `programs.ssh`.
+
 ## Secure Boot
 
 1. Disable secure boot in the BIOS
