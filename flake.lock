@@ -508,11 +508,11 @@
     "secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1797898076,
-        "narHash": "sha256-BDyLvaW5XajFe83b2UIOpFqcAyXB8FmvNTPUv4oevbg=",
+        "lastModified": 1798237077,
+        "narHash": "sha256-ojglDrY7j8GwGJ/Ng5jGu/eYkLgvlGefVc/XW10NRMg=",
         "ref": "refs/heads/main",
-        "rev": "e8ccd9743f6159411c4c9d34dd0e1a63db752b1a",
-        "revCount": 1,
+        "rev": "e034257fb801a222377bec78dae42289b9e3fd2e",
+        "revCount": 2,
         "type": "git",
         "url": "ssh://git@github.com/sears-s/nix-secrets"
       },
